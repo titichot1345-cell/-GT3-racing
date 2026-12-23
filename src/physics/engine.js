@@ -1,0 +1,1 @@
+export function createPhysics(){const state={x:0,z:0,vx:0,vz:0};const step=1/120;let accumulator=0;return {state,advance(seconds){accumulator+=Math.min(0.25,Math.max(0,seconds));while(accumulator>=step){state.x+=state.vx*step;state.z+=state.vz*step;accumulator-=step}}}}
