@@ -8,7 +8,7 @@ function forTriangles(geometry, fn) {
   }
 }
 
-// Project only the acoustic surface onto the horizontal plane. Store each
+// Project the drivable surface onto the horizontal plane. Store each
 // triangle in the cells it touches so wheel lookups avoid a full mesh scan.
 export function buildSurface(track) {
   const cells = new Map();
@@ -22,17 +22,18 @@ export function buildSurface(track) {
       /grass/i.test(name) && !/grassxroad/i.test(name) ? 'grass' : /road/i.test(name) ? 'road' : null;
     if (!kind || o.isInstancedMesh) return;
     const a = o.geometry.attributes.position;
-    const x = new Float32Array(a.count), z = new Float32Array(a.count);
+    const x = new Float32Array(a.count), y = new Float32Array(a.count), z = new Float32Array(a.count);
     for (let i = 0; i < a.count; i++) {
       v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld);
       x[i] = v.x;
+      y[i] = v.y;
       z[i] = v.z;
     }
     forTriangles(o.geometry, (i, j, k) => {
       const ax = x[i], az = z[i], bx = x[j] - ax, bz = z[j] - az, cx = x[k] - ax, cz = z[k] - az;
       const det = bx * cz - bz * cx;
       if (Math.abs(det) < 1e-5) return;
-      const entry = { ax, az, u: cz / det, v: -cx / det, w: -bz / det, t: bx / det, kind };
+      const entry = { ax, az, u: cz / det, v: -cx / det, w: -bz / det, t: bx / det, y: y[i], dy: y[j] - y[i], ey: y[k] - y[i], kind };
       const x0 = Math.floor(Math.min(ax, x[j], x[k]) / 12), x1 = Math.floor(Math.max(ax, x[j], x[k]) / 12);
       const z0 = Math.floor(Math.min(az, z[j], z[k]) / 12), z1 = Math.floor(Math.max(az, z[j], z[k]) / 12);
       if ((x1 - x0 + 1) * (z1 - z0 + 1) > 1024) return;
@@ -45,18 +46,24 @@ export function buildSurface(track) {
       }
     });
   });
-  return (x, z) => {
+  function sample(x, z, reference) {
     const batch = cells.get(key(Math.floor(x / 12), Math.floor(z / 12)));
-    let hit;
+    let hit, height;
     if (batch) for (const e of batch) {
       const dx = x - e.ax, dz = z - e.az;
       const u = dx * e.u + dz * e.v, v = dx * e.w + dz * e.t;
       if (u < 0 || v < 0 || u + v > 1) continue;
+      if (reference !== undefined) {
+        const h = e.y + u * e.dy + v * e.ey;
+        if (height === undefined || Math.abs(h - reference) < Math.abs(height - reference)) height = h;
+        continue;
+      }
       if (e.kind === 'kerb') return 'kerb';
       if (!hit || e.kind === 'road' || (hit === 'grass' && e.kind === 'gravel')) hit = e.kind;
     }
-    return hit;
-  };
+    return reference === undefined ? hit : height ?? reference;
+  }
+  return sample;
 }
 
 // Keep the original attribute buffers. Split only the index list so Three.js

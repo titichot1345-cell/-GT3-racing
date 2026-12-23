@@ -121,6 +121,14 @@ export function createView(canvas, pack) {
       if (pad) pad.visible = visible && d < 92;
       if (!visible) return;
       const p = pack.course.at(driver.distance, driver.offset);
+      if (!i && pack.course.ground && Math.abs(driver.offset) > p.width - .9) {
+        const height = (x, z) => pack.course.ground(x, z, p.y);
+        const a = Math.cos(state.heading), b = Math.sin(state.heading);
+        const sample = (dx, dz) => height(state.x + dx, state.z + dz);
+        p.y = sample(0, 0);
+        p.pitch = Math.atan((sample(b, -a) - sample(-b, a)) / 2);
+        p.roll = Math.atan((sample(a, b) - sample(-a, -b)) / 2);
+      }
       car.position.set(i ? p.x : state.x, p.y + .025, i ? p.z : state.z);
       car.rotation.set(p.pitch, -(i ? p.heading : state.heading), p.roll, 'YXZ');
       if (pad?.visible) {

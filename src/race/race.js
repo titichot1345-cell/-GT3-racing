@@ -41,6 +41,7 @@ export function createRace(course, count = 4, fleet = []) {
   const session = { time: 0, position: count, contacts: 0, flash: 0, assist: true };
   function place() {
     physics.reset();
+    player.offset = clamp(player.offset, -1.5, 1.5);
     const p = course.at(player.distance, player.offset);
     Object.assign(state, { x: p.x, z: p.z, heading: p.heading });
     player.lane = player.offset;
@@ -56,9 +57,19 @@ export function createRace(course, count = 4, fleet = []) {
     session.flash = .25;
   }
   function updatePlayer(input) {
-    const limit = course.at(player.distance).width - 1.15;
-    player.lane = clamp(player.lane + input.steer * STEP * 4.8, -limit + .25, limit - .25);
+    const road = course.at(player.distance);
+    const limit = course.resolveWall ? Infinity : (course.wallOffset ?? road.width) - 1.05;
+    // Assist targets the main road by default. Manual steering can use the
+    // runoff or an open pit entrance without an automatic pit stop.
+    const steeringRange = course.resolveWall || course.wallOffset ? Math.max(road.width, Math.abs(player.offset)) + 2 : limit - .2;
+    player.lane = clamp(player.lane + input.steer * STEP * 4.8, -steeringRange, steeringRange);
     physics.advance(STEP, session.assist ? assistedInput(course, player, state, input, cars) : input);
+    const surface = course.ground?.(state.x, state.z);
+    if (surface === 'grass' || surface === 'gravel') {
+      const drag = Math.exp(-STEP * (surface === 'grass' ? .18 : .42));
+      state.vx *= drag;
+      state.vz *= drag;
+    }
     const p = course.project(state.x, state.z, player.distance);
     player.distance = p.distance;
     player.offset = p.offset;
@@ -103,6 +114,16 @@ export function createRace(course, count = 4, fleet = []) {
       const corrected = course.at(player.distance, player.offset);
       state.x = corrected.x;
       state.z = corrected.z;
+    }
+    if (course.resolveWall) {
+      const y = course.at(player.distance, player.offset).y;
+      const impact = course.resolveWall(state, course.ground?.(state.x, state.z, y) ?? y);
+      if (impact !== null) {
+        Object.assign(player, course.project(state.x, state.z, player.distance));
+        player.lane = 0;
+        state.yawRate *= .4;
+        contact(impact);
+      }
     }
   }
   function tick(input) {
