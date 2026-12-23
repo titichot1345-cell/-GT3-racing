@@ -1,0 +1,29 @@
+# Sprint race
+
+The lab and the race share the Phase 4 fixed-step player simulation. Race mode has a three-second countdown, one timed lap, standings, a minimap, a finish screen and one to four cars. The timer includes the short approach from the starting grid. A vehicle completes a lap after its unwrapped progress crosses one full route length. Crossing the line from the grid starts the lap without awarding a finish.
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Accelerate / brake | W / S or up / down | เร่ง / เบรก |
+| Select a passing line or steer manually | A / D or left / right | ‹ / › |
+| Toggle steering and braking assistance | H | ช่วยขับ |
+| Switch chase distance | C | กล้อง |
+| Recover at current progress | R | คืนรถ |
+| Pause or resume | Escape | Pause / ขับต่อ |
+
+## Loading local assets
+
+The built-in course and cars work on a clean checkout. Select all the unpacked GLBs at once with **เปิดชุด GLB**. The browser parses them in memory and uses file selection order for the garage. Reloading returns to the practice pack. No server upload or account is required.
+
+Use self-contained glTF 2.0 binary files with metres, Y up and the nose toward negative Z. These files require game-specific metadata. A generic vehicle export will require preparation first.
+
+- The track scene has `extras.kind = "track"`, a display `name` in extras and an ordered closed `extras.route` array. Each row contains horizontal X, elevation Y, horizontal Z, half-width and lateral rise per metre. Omit the repeated endpoint. Keep adjacent samples 1–20 m apart, with at least 16 samples, half-widths 3.5–25 m and absolute cross slopes below 0.5.
+- Optional billboard nodes have `extras.billboard = true` with identity transforms. Supply indexed four-vertex quads ordered bottom-left, bottom-right, top-right, top-left in the XY plane. The renderer batches each set with instancing and faces the cards toward the camera. Each card uses the complete texture.
+- Each vehicle scene has `extras.kind = "vehicle"` and a display `name` in extras. Direct children named `Body`, `FL`, `FR`, `RL` and `RR` carry the body and wheel assemblies. Each wheel pivot sits at its hub. Textures are embedded in binary buffer views.
+- Private model files are excluded from the public source tree. Use models with appropriate permissions for any distribution.
+
+## Scope and verification
+
+The course projects each fixed step onto nearby segments and unwraps distance at the timing line. Height and bank orient the car visually. Longitudinal physics are planar, all player cars share a generic setup, and rivals use a curvature-limited speed profile with passing offsets. Wall and vehicle contacts use a simplified corridor and vehicle footprint. There is no detailed scenery collision, body damage or model-specific engine calibration.
+
+Run `npm test` for route validation, projection, banking, contacts, recovery, standings and a complete assisted lap, alongside the lab regressions. Run `npm run test:browser` for the local WebGL lab and the practice race, including the touch UI. The suite needs no private assets. Keep physical-device profiling separate from emulated viewport checks.

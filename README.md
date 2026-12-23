@@ -1,6 +1,12 @@
 # GT3 Racing
 A new, original web-native GT3-inspired racing simulator. Three.js r180 / WebGL 2 handles rendering; JavaScript implements the simulation independently. No legacy game code or proprietary game engine.
 
+## Phase 5 — Sprint race
+
+After building and serving the app, open [the race](http://127.0.0.1:8000/race.html) or select **GT3 • Race** in the lab. The included Club Circuit runs offline with four procedural cars. The Thai race screen also accepts a local GLB pack. Select **เปิดชุด GLB** and pick one course and up to four vehicles together. See the [pack format and limitations](docs/SPRINT.md).
+
+Hold **เร่ง** or W to follow the course with steering and braking assistance. Change lines with A/D to pass. **ช่วยขับ** switches to manual steering and braking. Use **เบรก** or S to brake. **คืนรถ** recovers a stalled or reversed car on its current segment. The race finishes after one full lap.
+
 ## Phase 4 — Powertrain and driver aids
 
 The engine now spins independently of the wheels. An automatic clutch handles launch and gear changes. A limited-slip differential shares torque between the rear tyres. ABS and TC start enabled on dry grip.

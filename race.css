@@ -1,0 +1,89 @@
+* { box-sizing: border-box }
+:root { --lime: #dcff40; --panel: #091521e8; --edge: max(16px, 3vw, env(safe-area-inset-left)); color-scheme: dark }
+body { margin: 0; color: white; background: #0a141d; font: 600 16px Arial, system-ui, sans-serif; user-select: none; touch-action: none; overflow: hidden }
+[hidden] { display: none !important }
+#world, main, section, #loading { position: fixed; inset: 0; width: 100%; height: 100dvh }
+button, label, .tile { border: 1px solid #ffffff38; border-radius: 9px; background: var(--panel); color: white }
+button, label { font: inherit; min-height: 42px; min-width: 44px; padding: 7px 14px; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent }
+button:active, button.pressed { transform: scale(.96); border-color: white; filter: brightness(1.4) }
+button:focus-visible, label:focus-within { outline: 3px solid var(--lime) }
+main { background: linear-gradient(180deg, #031021bb, transparent 34%, transparent 61%, #030b15ec); padding: 0 var(--edge); text-shadow: 0 2px 12px #0009 }
+header, #dock, .picker, nav, #pedals, #pedals div { display: flex; align-items: center; gap: 8px }
+header, #dock, #pedals { justify-content: space-between }
+header { padding-top: max(16px, env(safe-area-inset-top)); font-size: clamp(18px, 2.8vw, 30px); font-style: italic; font-weight: 1000; letter-spacing: -1px }
+em, small, #rank { color: var(--lime) }
+.flag { display: inline-block; width: .88em; height: .7em; transform: skew(-18deg); background: repeating-linear-gradient(90deg, var(--lime) 0 23%, transparent 23% 34%) }
+#import { position: relative; overflow: hidden; font-size: 14px; font-style: normal; letter-spacing: 0; font-weight: 600 }
+input { opacity: 0; position: absolute; inset: 0; width: 100%; cursor: pointer }
+#venue { margin-top: 5dvh; width: fit-content }
+small { font-weight: 800; letter-spacing: .12em; font-size: .75rem }
+h1, h2 { font-weight: 900; font-style: italic; margin: .1em 0; font-size: clamp(29px, 4vw, 58px); letter-spacing: -.045em }
+#details { font-size: 15px; font-weight: 600 }
+#dock, #hint { position: absolute; left: var(--edge); right: var(--edge); bottom: max(52px, 8dvh) }
+#hint { bottom: max(14px, env(safe-area-inset-bottom)); margin: 0; font-size: 14px }
+.picker { gap: 18px }
+.picker div { min-width: 240px }
+.picker b { display: block; font-size: clamp(20px, 2.5vw, 30px); font-style: italic }
+.picker button, [data-drive="left"], [data-drive="right"] { font: 500 36px/1 Arial; width: 50px }
+.go, [data-drive="gas"], #assist[aria-pressed="true"] { background: var(--lime); color: #0b1b1e; border-color: transparent }
+.go { font-size: 20px; min-height: 55px; padding: 8px 32px; font-weight: 800 }
+#loading, #overlay { display: grid; place-items: center; background: #040d1ad9; z-index: 3; text-align: center; padding: 12px }
+#overlay .tile { padding: clamp(18px, 4vw, 48px) }
+#overlay button { font-size: 16px; min-height: 48px; padding: 9px 16px }
+#overlay p { max-width: 32em; line-height: 1.6 }
+#hud { font-variant-numeric: tabular-nums; background: linear-gradient(#07162870, transparent 20%, transparent 70%, #03122485) }
+#timing, nav { position: absolute; top: max(12px, env(safe-area-inset-top)); right: var(--edge) }
+#timing { left: var(--edge); right: auto; padding: 10px 14px; line-height: 22px }
+#clock { margin-left: 1em }
+#map { position: absolute; left: var(--edge); top: 75px; width: clamp(84px, 17vmin, 165px); filter: drop-shadow(0 1px 3px #000) }
+#pedals { position: absolute; left: var(--edge); right: var(--edge); bottom: max(24px, env(safe-area-inset-bottom)) }
+#pedals button { width: clamp(55px, 10vw, 98px); height: clamp(56px, 13vh, 94px); border-radius: 16px }
+[data-drive="brake"] { background: #cf3231e8 }
+#speedo, #notice { position: absolute; left: 50%; transform: translateX(-50%) }
+#speedo { bottom: 24px; padding: 8px 14px; overflow: hidden; min-width: 148px; text-align: center }
+#speed { font: italic 900 38px/1.1 Arial }
+#gear { margin-left: 5px; font-size: 22px; color: var(--lime) }
+#rev { margin-top: 4px; height: 4px; background: var(--lime); transform-origin: left }
+#notice { top: 26%; text-align: center; font-weight: 900; color: white; font-size: 28px; text-shadow: 0 2px 8px #000 }
+progress { position: absolute; bottom: 0; width: 100%; height: 6px; accent-color: var(--lime) }
+@media (max-width: 640px) {
+  #dock { flex-direction: column; bottom: 64px; gap: 16px }
+  #hint { font-size: 12px; text-align: center }
+  .picker { width: 100%; justify-content: space-between; gap: 4px }
+  .picker div { min-width: 0; text-align: center }
+  .go { width: 100% }
+  #overlay .go { margin-bottom: 8px }
+  #speedo { bottom: 130px }
+  #timing { padding: 4px 8px; font-size: 13px; line-height: 17px }
+  #clock { display: block; margin: 0 }
+  nav { gap: 4px }
+  nav button { min-width: 36px; padding: 5px 9px; font-size: 13px }
+}
+@media (max-height: 520px) {
+  header { padding-top: 8px; font-size: 18px }
+  #venue { margin-top: 3px }
+  h1 { font-size: 23px }
+  #venue small, #hint { display: none }
+  #dock { bottom: 12px; flex-direction: row; gap: 8px }
+  .picker { width: auto; gap: 6px }
+  .picker div { min-width: 0 }
+  .picker b { font-size: 17px }
+  .picker button { width: 42px; padding: 2px 8px }
+  .go { min-height: 44px; font-size: 16px; padding: 6px 14px; width: auto }
+  #speedo { bottom: 24px; min-width: 96px; padding: 6px 8px }
+  #speed { font-size: 25px }
+  #speedo small { font-size: 10px }
+  #map { top: 64px; width: 76px }
+  #pedals button { width: clamp(40px, 10vw, 82px); padding: 4px; min-width: 40px }
+}
+@media (max-width: 380px) and (max-height: 520px) {
+  #dock { flex-direction: column; gap: 4px }
+  #speedo { bottom: 90px }
+}
+.arrow { display: inline-block; width: 0; height: 0; border: 7px solid transparent; border-left: 10px solid currentColor; margin-left: 12px }
+.bars { display: inline-block; width: 10px; height: 13px; border-inline: 3px solid currentColor; vertical-align: middle }
+#venue { text-shadow: 0 2px 7px #06101e, 0 0 18px #071730 }
+@media (max-width: 355px) {
+  .picker b { font-size: 16px }
+  nav button { padding: 4px 6px; min-width: 34px; font-size: 12px }
+}

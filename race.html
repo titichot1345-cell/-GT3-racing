@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>GT3 Racing • Sprint</title>
+  <link rel="stylesheet" href="race.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
+</head>
+<body>
+  <canvas id="world" aria-label="สนามแข่งสามมิติ"></canvas>
+  <div id="loading" role="status">กำลังโหลดสนามและรถ…</div>
+  <main id="garage" hidden>
+    <header>
+      <div><span class="flag"></span> GT3 <em>RACING</em></div>
+      <label class="tile" id="import">เปิดชุด GLB<input id="files" type="file" accept=".glb" multiple></label>
+    </header>
+    <div id="venue"><small>SPRINT &nbsp; / &nbsp; 01 LAP</small><h1 id="name"></h1><div id="details"></div></div>
+    <div id="dock">
+      <div class="picker">
+        <button id="prev" aria-label="รถคันก่อนหน้า">‹</button>
+        <div><small id="counter"></small><b id="model"></b></div>
+        <button id="next" aria-label="รถคันถัดไป">›</button>
+      </div>
+      <button id="start" class="go">เริ่มแข่ง <span class="arrow"></span></button>
+    </div>
+    <p id="hint">กดคันเร่งค้างเพื่อขับตามโค้ง ใช้ซ้าย–ขวาเปลี่ยนไลน์แซง</p>
+  </main>
+  <section id="hud" hidden>
+    <div id="timing" class="tile"><b id="rank"></b><span id="clock"></span></div>
+    <nav>
+      <button id="assist" aria-pressed="true">ช่วยขับ</button>
+      <button id="view">กล้อง</button>
+      <button id="recover">คืนรถ</button>
+      <button id="pause" aria-label="หยุดชั่วคราว"><span class="bars"></span></button>
+    </nav>
+    <canvas id="map" width="300" height="320" aria-label="แผนที่สนาม"></canvas>
+    <div id="notice"></div>
+    <div id="speedo" class="tile">
+      <div><b id="speed">0</b> <small>KM/H</small> <strong id="gear">1</strong></div>
+      <div id="rev"></div>
+    </div>
+    <div id="pedals">
+      <div><button data-drive="left" aria-label="ซ้าย">‹</button><button data-drive="right" aria-label="ขวา">›</button></div>
+      <div><button data-drive="brake">เบรก</button><button data-drive="gas">เร่ง</button></div>
+    </div>
+    <progress id="progress" max="1" value="0" aria-label="ระยะทาง"></progress>
+  </section>
+  <section id="overlay" hidden>
+    <div class="tile">
+      <small>GT3 / SPRINT</small>
+      <h2 id="result"></h2>
+      <p id="summary"></p>
+      <button class="go" id="resume">ขับต่อ</button>
+      <button id="retry">เริ่มใหม่</button>
+      <button id="exit">เลือกรถ</button>
+    </div>
+  </section>
+  <script type="module" src="src/race/main.js"></script>
+</body>
+</html>
