@@ -1,7 +1,22 @@
 # GT3 Racing
 A new, original web-native GT3-inspired racing simulator. Three.js r180 / WebGL 2 handles rendering; JavaScript implements the simulation independently. No legacy game code or proprietary game engine.
 
-## Phase 3 — Suspension and dynamic load transfer
+## Phase 4 — Powertrain and driver aids
+
+The engine now spins independently of the wheels. An automatic clutch handles launch and gear changes. A limited-slip differential shares torque between the rear tyres. ABS and TC start enabled on dry grip.
+
+| Control | Key | Effect |
+| --- | --- | --- |
+| CLUTCH | Hold X | Disengage the automatic clutch. Hold GAS at the same time to rev in place. |
+| ABS | B | Toggle anti-lock braking. Amber shows the largest brake torque reduction across the four wheels. |
+| TC | T | Toggle traction control. Amber shows the current drive reduction request. |
+| Dry / Wet / Split | F | Cycle grip on all tyres, or use wet grip on the left and dry grip on the right. |
+
+**Try it.** Select **Wet** and hold **GAS**. Watch the rear slip readings and the TC indicator. Brake hard and watch the amber slip values identify wheels under ABS control. Reset, disable one aid and repeat. Reset keeps the selected aids, grip and camera. The grip profiles are bench settings tied to the wheels. They can change during a run.
+
+With space available, **Clutch** shows the engagement percentage and **LSD** shows the torque shifted toward the left rear wheel in Nm. A negative value means transfer to the right.
+
+### Suspension and dynamic load transfer
 
 The four tyres now react to independent spring and damper forces. Accelerate to load the rear, brake to load the front or turn to load the outside tyres. Each wheel's available grip follows its own normal load. The shell pitches, rolls and moves vertically relative to the hubs on the flat test grid.
 
@@ -29,8 +44,8 @@ npm test
 npx playwright install chromium --only-shell
 npm run test:browser
 ```
-The first command runs numerical, input-event and local build/HTTP tests, including suspension equilibrium, dynamic transfer, wheel unloading, individual bump inputs, high-speed steering recovery, gear selection during wheelspin, braking and re-launch. The browser command runs actual headless WebGL 2 rendering and input checks using local Chromium and software GPU rendering. The compact layout test checks each wheel by comparing rendered pixels and verifies the HUD at rest, during acceleration to three digits and under braking. Browser installation may be restricted on some environments; set `GT3_CHROMIUM_PATH` to the path of a compatible installed Chromium executable if needed. No automated deployment or CI is activated by these commands.
+The first command runs numerical, input-event and local build/HTTP tests, including clutch response, differential torque, wet and dry grip, ABS and TC comparisons, suspension equilibrium, dynamic transfer, wheel unloading, individual bump inputs, high-speed steering recovery, gear selection during wheelspin, braking and re-launch. The browser command runs actual headless WebGL 2 rendering and input checks using local Chromium and software GPU rendering. The compact layout test checks each wheel by comparing rendered pixels and verifies the HUD at rest, during acceleration to three digits and under braking. Browser installation may be restricted on some environments; set `GT3_CHROMIUM_PATH` to the path of a compatible installed Chromium executable if needed. No automated deployment or CI is activated by these commands.
 
-See [suspension physics](docs/SUSPENSION.md), [Phase 2 tyre physics](docs/FOUR_WHEEL_TYRES.md), [Phase 1 reference](docs/VEHICLE_PHYSICS.md), [roadmap](docs/ROADMAP.md), [tooling policy](TOOLING_POLICY.md), and [QA results](docs/QA_LOG.md).
+See [powertrain and driver aids](docs/POWERTRAIN.md), [suspension physics](docs/SUSPENSION.md), [Phase 2 tyre physics](docs/FOUR_WHEEL_TYRES.md), [Phase 1 reference](docs/VEHICLE_PHYSICS.md), [roadmap](docs/ROADMAP.md), [tooling policy](TOOLING_POLICY.md), and [QA results](docs/QA_LOG.md).
 
 This prototype uses nominal values and a vertical force balance with pitch and roll inertia. It omits wheel hop, detailed linkage kinematics and measured tyre curves. Real GT3 calibration and physical Android/iOS performance remain unverified. Keep paid services and automated workflows disabled pending the required checks.

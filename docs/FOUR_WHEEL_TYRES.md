@@ -1,6 +1,6 @@
 # Phase 2 — Four-wheel tyre physics
 
-> This document records the Phase 2 baseline. [Phase 3](SUSPENSION.md) replaces step 2 below with dynamic normal loads and adds body motion and suspension telemetry. The tyre contact law remains unchanged.
+> This document records the Phase 2 baseline. [Phase 3](SUSPENSION.md) replaces step 2 below with dynamic normal loads and adds body motion and suspension telemetry. [Phase 4](POWERTRAIN.md) changes the force curve, brake control, clutch and distribution of rear torque.
 
 ## Model and interfaces
 The active engine is `src/physics/engine.js`; the independent tyre contact and wheel-spin model is `src/physics/tyre.js`. Phase 1's approved implementation is preserved unchanged in `src/physics/phase1-reference.js`, with its original regression tests maintained separately. The new model retains Phase 1's nominal dimensions, mass, grip, powertrain, aerodynamic constants and 120 Hz public clock. An outer step uses eight equal substeps (960 Hz integration) to reduce stiffness-related numerical instability. An accumulator limits catch-up to 250 ms per render frame, as in Phase 1.

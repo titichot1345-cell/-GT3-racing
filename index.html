@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>GT3 Racing | Suspension Lab</title>
+  <title>GT3 Racing | Powertrain Lab</title>
   <link rel="stylesheet" href="style.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
@@ -17,6 +17,15 @@
       </div>
       <p id="status" role="status">Initializing renderer…</p>
       <div class="telemetry"><div><strong id="speed">0</strong><small> km/h</small></div><div><strong id="gear">1</strong><small> gear</small></div><div><strong id="rpm">1000</strong><small> rpm</small></div></div>
+      <div id="setup" role="group" aria-label="Driver aids and grip">
+        <button type="button" data-setting="abs" aria-label="ABS" aria-pressed="true" aria-keyshortcuts="B" title="Anti-lock braking (B)" disabled>ABS <span>On</span></button>
+        <button type="button" data-setting="tc" aria-label="TC" aria-pressed="true" aria-keyshortcuts="T" title="Traction control (T)" disabled>TC <span>On</span></button>
+        <button type="button" data-setting="surface" aria-keyshortcuts="F" title="Cycle grip profile (F)" disabled>Dry</button>
+      </div>
+      <div id="driveline">
+        <span>Clutch <b id="engagement">0%</b></span>
+        <span title="Torque transferred toward the left rear wheel">LSD <b id="transfer">0</b> Nm</span>
+      </div>
     </main>
     <section id="tyre-panel" aria-label="Suspension and tyre telemetry">
       <header>
@@ -55,7 +64,11 @@
     </section>
   </div>
   <section id="controls" aria-label="Driving controls">
-    <div class="steering"><button data-control="left" aria-label="Steer left">◀</button><button data-control="right" aria-label="Steer right">▶</button></div>
+    <div class="steering">
+      <button data-control="left" aria-label="Steer left"></button>
+      <button data-control="right" aria-label="Steer right"></button>
+      <button data-control="clutch" aria-keyshortcuts="X" title="Hold to disengage (X)">CLUTCH</button>
+    </div>
     <button data-reset class="reset">RESET</button>
     <div class="pedals"><button data-control="brake">BRAKE</button><button data-control="throttle">GAS</button></div>
   </section>

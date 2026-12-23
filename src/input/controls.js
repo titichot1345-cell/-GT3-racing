@@ -1,7 +1,7 @@
 export function createControls(root, onReset) {
   const keys = new Set();
   const pointers = new Map();
-  const keyMap = { ArrowUp: 'throttle', KeyW: 'throttle', ArrowDown: 'brake',
+  const keyMap = { KeyX: 'clutch', ArrowUp: 'throttle', KeyW: 'throttle', ArrowDown: 'brake',
     KeyS: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
   const clear = () => { keys.clear(); pointers.clear(); };
   const reset = () => { clear(); onReset(); };
@@ -35,7 +35,7 @@ export function createControls(root, onReset) {
     return [...keys].some(key => keyMap[key] === action) || [...pointers.values()].includes(action);
   }
   return { read: () => ({ throttle: Number(active('throttle')), brake: Number(active('brake')),
-    steer: Number(active('right')) - Number(active('left')) }) };
+    steer: Number(active('right')) - Number(active('left')), clutch: Number(active('clutch')) }) };
 }
 
 // Camera selection is independent of driving inputs and survives a car reset.
@@ -61,4 +61,23 @@ export function bindBumpButtons(root, bump) {
     button.disabled = false;
     button.addEventListener('click', () => bump(button.dataset.bump));
   }
+}
+
+// Lab settings stay selected across a vehicle reset.
+export function bindSetup(root, physics, surfaces) {
+  const buttons = [...root.querySelectorAll('[data-setting]')];
+  const keys = new Map([['KeyB', 'abs'], ['KeyT', 'tc'], ['KeyF', 'surface']]);
+  function change(key) {
+    const setup = physics.state.setup;
+    const value = key === 'surface' ? surfaces[(surfaces.indexOf(setup.surface) + 1) % surfaces.length] : !setup[key];
+    physics.configure({ [key]: value });
+  }
+  for (const button of buttons) {
+    button.addEventListener('click', () => change(button.dataset.setting));
+    button.disabled = false;
+  }
+  window.addEventListener('keydown', event => {
+    if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (keys.has(event.code)) change(keys.get(event.code));
+  });
 }
