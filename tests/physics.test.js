@@ -1,145 +1,146 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CAR, STEP, createPhysics } from '../src/physics/engine.js';
-function run(engine, seconds, input, hz = 60) {
-  for (let i = 0; i < seconds * hz; i++) engine.advance(1 / hz, input);
-  return engine.state;
+import { CAR, STEP, SUBSTEPS, WHEEL_LAYOUT, createPhysics } from '../src/physics/engine.js';
+
+function run(p, seconds, input, hz = 120) {
+  for (let i = 0; i < hz * seconds; i++) p.advance(1 / hz, input);
+  return p.state;
 }
-test('stationary and brake at rest', () => {
-  const engine = createPhysics();
-  assert.equal(run(engine, 2, { brake: 1 }).speed, 0);
-  assert.equal(engine.state.distance, 0);
+function approx(a, b, tol = 1e-6) { assert.ok(Math.abs(a - b) <= tol, `${a} != ${b}`); }
+function invariants(s) {
+  assert.ok(Object.entries(s).filter(([k,v]) => typeof v === 'number').every(([,v]) => Number.isFinite(v)));
+  assert.ok(s.speed >= 0 && s.gear >= 1 && s.gear <= 6 && s.rpm >= CAR.idleRPM && s.rpm <= CAR.redlineRPM);
+  approx(s.speed, Math.hypot(s.vx, s.vz), 1e-8);
+  assert.equal(s.wheels.length, 4);
+  approx(s.wheels.reduce((sum, w) => sum + w.normalLoad, 0), CAR.mass * CAR.gravity + s.downforce, 1e-7);
+  for (const w of s.wheels) {
+    assert.ok(Object.values(w).filter(v => typeof v === 'number').every(Number.isFinite));
+    assert.ok(w.normalLoad >= 0 && Math.hypot(w.fx, w.fy) <= w.gripLimit + 1e-7);
+    assert.ok(w.utilization >= 0 && w.utilization <= 1);
+    assert.ok(w.brakeTorqueApplied >= 0 && w.brakeTorqueApplied <= w.brakeTorqueRequested + 1e-8);
+    assert.ok(!w.front || w.driveTorque === 0);
+    assert.ok(w.front || w.steerAngle === 0);
+  }
+}
+test('four unique wheels use Phase 1 fixed clock and balanced static loads', () => {
+  const p = createPhysics();
+  assert.equal(STEP, 1/120);
+  assert.equal(SUBSTEPS, 8);
+  assert.deepEqual(p.state.wheels.map(w => w.id), ['FL','FR','RL','RR']);
+  assert.equal(new Set(p.state.wheels).size, 4);
+  approx(WHEEL_LAYOUT[0].longitudinal - WHEEL_LAYOUT[2].longitudinal, CAR.wheelbase);
+  approx(p.state.wheels[0].normalLoad + p.state.wheels[1].normalLoad,
+    CAR.mass * CAR.gravity * (1 - CAR.rearLoadFraction));
+  invariants(p.state);
 });
-test('throttle accelerates and shifts gears', () => {
-  const engine = createPhysics();
-  const state = run(engine, 12, { throttle: 1 });
-  assert.ok(state.speed * 3.6 > 100);
-  assert.ok(state.gear > 1 && state.gear <= 6);
-  assert.ok(state.rpm <= CAR.redlineRPM);
-  assert.ok(state.drag > 0 && state.downforce > 0);
-  assert.ok(state.z < 0);
+test('stationary braking without drive does not move or apply road force', () => {
+  const p = createPhysics();
+  const s = run(p, 2, { brake: 1, throttle: 1 });
+  assert.equal(s.speed, 0); assert.equal(s.distance, 0);
+  assert.equal(s.brakeRequest, CAR.maxBrakeForce); assert.equal(s.brakeForce, 0);
+  for (const w of s.wheels) { assert.equal(w.omega, 0); assert.equal(w.driveTorque, 0); assert.equal(w.brakeTorqueApplied, 0); }
 });
-test('coasting loses speed and braking stops without reverse', () => {
-  const engine = createPhysics();
-  run(engine, 5, { throttle: 1 });
-  const start = engine.state.speed;
-  run(engine, 2, {});
-  assert.ok(engine.state.speed < start);
-  run(engine, 12, { brake: 1, throttle: 1 });
-  assert.equal(engine.state.speed, 0);
-  assert.equal(engine.state.driveForce, 0);
-  assert.equal(engine.state.gear, 1);
+test('rear-wheel drive accelerates, shifts, and spins all four wheels', () => {
+  const p = createPhysics();
+  const s = run(p, 12, { throttle: 1 });
+  assert.ok(s.speed * 3.6 > 100 && s.gear > 1 && s.z < 0);
+  assert.ok(s.downforce > 0 && s.drag > 0);
+  for (const w of s.wheels) assert.ok(w.omega > 0);
+  assert.equal(s.wheels[0].driveTorque, 0);
+  assert.equal(s.wheels[1].driveTorque, 0);
+  assert.ok(s.wheels[2].driveTorque > 0);
+  assert.equal(s.wheels[2].driveTorque, s.wheels[3].driveTorque);
+  approx(s.wheels[0].omega, s.wheels[1].omega);
+  approx(s.wheels[2].omega, s.wheels[3].omega);
+  invariants(s);
 });
-test('turns in both directions and preserves finite coordinates', () => {
+test('brake torque bias is front-heavy and car settles without reverse propulsion', () => {
+  const p = createPhysics();
+  run(p, 6, { throttle: 1 });
+  p.advance(STEP, { brake: 1, throttle: 1 });
+  assert.ok(p.state.wheels[0].brakeTorqueRequested > p.state.wheels[2].brakeTorqueRequested);
+  assert.ok(p.state.brakeForce > 0);
+  assert.equal(p.state.wheels[2].driveTorque, 0);
+  run(p, 12, { brake: 1 });
+  assert.equal(p.state.speed, 0); assert.equal(p.state.gear, 1);
+  assert.ok(p.state.wheels.every(w => w.omega === 0));
+});
+test('coasting slows down on straight path', () => {
+  const p = createPhysics();
+  run(p, 5, { throttle: 1 }); const speed = p.state.speed;
+  run(p, 4, {}); assert.ok(p.state.speed < speed && p.state.speed > 0);
+});
+test('right and left inputs mirror world coordinates, yaw and tyre contacts', () => {
   const right = createPhysics(), left = createPhysics();
   run(right, 3, { throttle: 1 }); run(left, 3, { throttle: 1 });
   run(right, 1, { throttle: .5, steer: 1 }); run(left, 1, { throttle: .5, steer: -1 });
   assert.ok(right.state.x > 0 && left.state.x < 0);
-  assert.ok(Math.abs(right.state.x + left.state.x) < 1e-8);
-  assert.ok(Math.abs(right.state.z - left.state.z) < 1e-8);
-  assert.ok(Math.abs(right.state.heading + left.state.heading) < 1e-8);
+  assert.ok(right.state.heading > 0 && left.state.heading < 0);
+  approx(right.state.x, -left.state.x); approx(right.state.z, left.state.z);
+  approx(right.state.yawRate, -left.state.yawRate);
+  approx(right.state.wheels[0].omega, left.state.wheels[1].omega);
+  approx(right.state.wheels[0].fy, -left.state.wheels[1].fy);
+  assert.ok(Math.abs(right.state.wheels[0].omega - right.state.wheels[1].omega) > .01);
+  assert.ok(Math.abs(right.state.wheels[0].slipAngle - right.state.wheels[2].slipAngle) > .01);
 });
-test('fixed step gives equivalent simulation at 30/60/120 FPS', () => {
-  const states = [30, 60, 120].map(hz => {
+test('aero raises summed normal load while retaining static axle distribution at rest', () => {
+  const p = createPhysics(); const initial = p.state.wheels[0].normalLoad;
+  run(p, 10, { throttle: 1 });
+  assert.ok(p.state.wheels[0].normalLoad > initial);
+  invariants(p.state);
+});
+test('integrated force equals world momentum change except explicit stop settlement', () => {
+  const p = createPhysics();
+  for (let i = 0; i < 1200; i++) {
+    const { vx, vz } = p.state;
+    p.advance(STEP, { throttle: i < 800 ? .7 : 0, steer: .2, brake: i >= 800 ? .4 : 0 });
+    if (!p.state.stopCorrection) {
+      approx((p.state.vx - vx) * CAR.mass / STEP, p.state.netForceX, 1e-6);
+      approx((p.state.vz - vz) * CAR.mass / STEP, p.state.netForceZ, 1e-6);
+    }
+  }
+});
+test('four-wheel mixed-input timeline is identical at 30/60/120 FPS', () => {
+  const stages = [{throttle: 1},{throttle: .4,steer: .6},{brake: .8,steer: -.4},{},{throttle: 1,steer: -.8}];
+  const states = [30,60,120].map(hz => {
     const p = createPhysics();
-    run(p, 10, { throttle: .85, steer: .2 }, hz);
-    assert.equal(p.state.steps, 1200);
-    return { ...p.state };
+    for (const stage of stages) run(p, 5, stage, hz);
+    assert.equal(p.state.steps, 3000);
+    return structuredClone(p.state);
   });
-  assert.deepEqual(states[0], states[1]);
-  assert.deepEqual(states[1], states[2]);
+  assert.deepEqual(states[0], states[1]); assert.deepEqual(states[1], states[2]);
 });
-test('forces obey approximate combined grip budget', () => {
-  const engine = createPhysics();
-  run(engine, 8, { throttle: 1, steer: 1 });
-  const s = engine.state;
-  const limit = CAR.grip * (CAR.mass * CAR.gravity + s.downforce);
-  assert.ok(Math.hypot(s.driveForce, s.lateralAccel * CAR.mass) <= limit + 1e-8);
-  assert.ok(Math.abs(s.steerAngle) <= CAR.maxSteer);
+test('invalid inputs and long frames are bounded; reset restores separate wheel states', () => {
+  const p = createPhysics();
+  p.advance(NaN, null); p.advance(-10, { throttle: 1 });
+  assert.equal(p.state.steps, 0);
+  p.advance(99, { throttle: Infinity, steer: -99, brake: NaN });
+  assert.equal(p.state.steps, 30);
+  p.advance(STEP, null);
+  invariants(p.state);
+  run(p, 3, { throttle: 1, steer: .9 });
+  p.advance(STEP / 2);
+  p.reset();
+  assert.deepEqual(p.state, createPhysics().state);
+  p.advance(STEP / 2);
+  assert.equal(p.state.steps, 0);
 });
-test('invalid time and controls remain finite; long frame is bounded', () => {
-  const engine = createPhysics();
-  engine.advance(NaN, { throttle: NaN });
-  engine.advance(-10, { throttle: 1 });
-  assert.equal(engine.state.steps, 0);
-  engine.advance(99, { throttle: Infinity, steer: -99, brake: NaN });
-  assert.equal(engine.state.steps, 30);
-  for (const value of Object.values(engine.state)) assert.ok(Number.isFinite(value));
-});
-test('reset clears state and accumulated time', () => {
-  const engine = createPhysics();
-  run(engine, 2, { throttle: 1, steer: .5 });
-  engine.advance(STEP / 2);
-  engine.reset();
-  assert.deepEqual(engine.state, createPhysics().state);
-  engine.advance(STEP / 2);
-  assert.equal(engine.state.steps, 0);
-});
-
-test('null and non-object inputs are treated as neutral', () => {
-  for (const invalid of [null, 42, 'throttle', true, undefined]) {
-    const engine = createPhysics();
-    engine.advance(STEP, invalid);
-    assert.equal(engine.state.speed, 0);
-    assert.equal(engine.state.steps, 1);
-  }
-});
-test('brake demand is distinct from applied force at rest and during stop', () => {
-  const engine = createPhysics();
-  engine.advance(STEP, { brake: 1 });
-  assert.equal(engine.state.brakeRequest, CAR.maxBrakeForce);
-  assert.equal(engine.state.brakeForce, 0);
-  assert.equal(engine.state.rollingResistance, 0);
-  assert.equal(engine.state.accel, 0);
-  run(engine, 2, { throttle: 1 });
-  let ticks = 0;
-  while (engine.state.speed > 0 && ticks++ < 1200) {
-    engine.advance(STEP, { brake: 1 });
-    const s = engine.state;
-    assert.ok(s.brakeForce <= s.brakeRequest);
-    assert.ok(Math.abs(s.accel * CAR.mass - (s.driveForce - s.brakeForce - s.drag - s.rollingResistance)) < 1e-6);
-  }
-  assert.equal(engine.state.speed, 0);
-  engine.advance(STEP, { brake: 1 });
-  assert.equal(engine.state.brakeForce, 0);
-});
-test('randomized 10-minute fixed-step stress checks', () => {
+test('randomized ten-minute 72,000-step four-wheel stress test', () => {
   let seed = 20261223;
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 | 0) >>> 0) / 4294967296;
-  const p = createPhysics();
-  let input = {};
+  const p = createPhysics(); let input = {};
   for (let i = 0; i < 72000; i++) {
     if (i % 60 === 0) input = { throttle: rand(), brake: rand() < .3 ? rand() : 0, steer: rand() * 2 - 1 };
     p.advance(STEP, input);
-    const s = p.state;
-    assert.ok(Object.values(s).every(Number.isFinite));
-    assert.ok(s.speed >= 0 && s.gear >= 1 && s.gear <= 6 && s.rpm >= CAR.idleRPM && s.rpm <= CAR.redlineRPM);
-    assert.ok(Math.abs(s.heading) <= Math.PI && Math.abs(s.steerAngle) <= CAR.maxSteer + 1e-9);
-    assert.ok(Math.abs(Math.hypot(s.vx, s.vz) - s.speed) < 1e-8);
-    assert.ok(Math.hypot(s.driveForce - s.brakeForce, s.lateralAccel * CAR.mass)
-      <= CAR.grip * (CAR.mass * CAR.gravity + s.downforce) + 1e-7);
-    assert.ok(Math.abs(s.accel * CAR.mass - (s.driveForce - s.brakeForce - s.drag - s.rollingResistance)) < 1e-6);
+    invariants(p.state);
   }
   assert.equal(p.state.steps, 72000);
 });
-test('mixed control timeline matches at 30/60/120 FPS', () => {
-  const stages = [{ throttle: 1 }, { throttle: .4, steer: 1 },
-    { brake: .8, steer: -.4 }, {}, { throttle: 1, steer: -.8 }];
-  const states = [30, 60, 120].map(hz => {
-    const p = createPhysics();
-    for (const input of stages) run(p, 5, input, hz);
-    assert.equal(p.state.steps, 3000);
-    return { ...p.state };
-  });
-  assert.deepEqual(states[0], states[1]);
-  assert.deepEqual(states[1], states[2]);
-});
-test('sustained full throttle and steering stay finite for 120 seconds', () => {
+test('two-minute full throttle then max steering remains finite', () => {
   const p = createPhysics();
   for (let i = 0; i < 14400; i++) {
     p.advance(STEP, { throttle: 1, steer: i >= 7200 ? 1 : 0 });
-    assert.ok(Object.values(p.state).every(Number.isFinite));
-    assert.ok(p.state.speed >= 0 && p.state.rpm <= CAR.redlineRPM);
+    invariants(p.state);
   }
   assert.equal(p.state.steps, 14400);
 });

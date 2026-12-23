@@ -1,8 +1,8 @@
 # GT3 Racing
 A new, original web-native GT3-inspired racing simulator. Three.js r180 / WebGL 2 handles rendering; JavaScript implements the simulation independently. No legacy game code or proprietary game engine.
 
-## Phase 1 — Vehicle Physics Lab
-The initial interactive test uses a procedural placeholder car and a grid. No production circuit or licensed vehicle is included.
+## Phase 2 — Four-Wheel Tyre Lab
+The approved Phase 1 foundation is retained as a regression reference. The active simulator now calculates longitudinal/lateral slip, contact forces, angular velocity and grip limits independently for FL, FR, RL and RR, integrating planar chassis motion and yaw. A live tyre table displays normal load, slip ratio, slip angle and grip utilisation. The test lab still uses a procedural placeholder car on a flat grid; no production circuit or licensed vehicle is included.
 
 Using Node.js 24 and npm:
 ```sh
@@ -22,6 +22,6 @@ npm run test:browser
 ```
 The first command runs numerical, input-event, and local build/HTTP tests. The browser command runs actual headless WebGL 2 rendering and input checks using local Chromium and software GPU rendering. Browser installation may be restricted on some environments; set `GT3_CHROMIUM_PATH` to the path of a compatible installed Chromium executable if needed. No automated deployment or CI is activated by these commands.
 
-See [vehicle physics](docs/VEHICLE_PHYSICS.md), [roadmap](docs/ROADMAP.md), [tooling policy](TOOLING_POLICY.md), and [QA results](docs/QA_LOG.md).
+See [four-wheel tyre physics](docs/FOUR_WHEEL_TYRES.md), [Phase 1 reference](docs/VEHICLE_PHYSICS.md), [roadmap](docs/ROADMAP.md), [tooling policy](TOOLING_POLICY.md), and [QA results](docs/QA_LOG.md).
 
-This is a simplified prototype, not a validated real GT3 simulator. Headless desktop and mobile-emulated browser tests passed; real Android/iOS hardware performance and device-specific touch behavior still require testing. Do not enable paid services or automated workflows without the required quota checks.
+This is a simplified prototype, not a validated real GT3 simulator. Phase 2 uses static axle load plus aerodynamic downforce, not suspension or dynamic load transfer, and a nominal friction-circle model rather than measured tyre curves. Headless desktop and mobile-emulated browser tests passed; real Android/iOS hardware performance and device-specific touch behavior still require testing. Do not enable paid services or automated workflows without the required quota checks.

@@ -26,11 +26,23 @@ try {
     await page.waitForFunction(() => document.querySelector('#status').textContent.includes('120 Hz'), { }, { timeout: 20000 });
     assert.ok(await page.locator('canvas').evaluate(canvas => canvas.getContext('webgl2') !== null && canvas.width > 0));
     await page.waitForTimeout(250);
+    assert.equal(await page.locator('[data-wheel]').count(), 4);
+    assert.ok(await page.locator('[data-wheel] [data-field="load"]').evaluateAll(cells =>
+      cells.length === 4 && cells.every(c => Number(c.textContent) > 0)), 'all tyres show normal load');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
       [...document.querySelectorAll('#controls button')].every(button => {
         const r = button.getBoundingClientRect();
         return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
       })), 'controls must fit viewport');
+    assert.ok(await page.evaluate(() => {
+      const panel = document.querySelector('#tyre-panel').getBoundingClientRect();
+      const others = [document.querySelector('main'), ...document.querySelectorAll('#controls button')];
+      return panel.left >= 0 && panel.right <= innerWidth && panel.top >= 0 && panel.bottom <= innerHeight &&
+        others.every(element => {
+          const r = element.getBoundingClientRect();
+          return r.right <= panel.left || r.left >= panel.right || r.bottom <= panel.top || r.top >= panel.bottom;
+        });
+    }), 'tyre telemetry must fit and not overlap HUD or controls');
     return { context, page, errors, external };
   }
   const desktop = await openLab({ viewport: { width: 960, height: 640 } });
@@ -38,10 +50,12 @@ try {
   await d.keyboard.down('w');
   await d.waitForFunction(() => Number(document.querySelector('#speed').textContent) > 5);
   await d.keyboard.down('d');
+  await d.waitForFunction(() => [...document.querySelectorAll('[data-field="angle"]')].some(c => Math.abs(Number(c.textContent)) > .1));
   await d.keyboard.press('r');
   // Held keys should remain cleared even while the browser keeps emitting repeats.
   await d.waitForTimeout(350);
   assert.equal(Number(await d.locator('#speed').textContent()), 0);
+  assert.ok(await d.locator('[data-field="slip"]').evaluateAll(cells => cells.every(c => Number(c.textContent) === 0)));
   await d.keyboard.up('d'); await d.keyboard.up('w');
   await d.keyboard.down('w');
   await d.waitForFunction(() => Number(document.querySelector('#speed').textContent) > 5);

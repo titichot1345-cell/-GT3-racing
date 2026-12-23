@@ -1,7 +1,9 @@
 # Phase 1 — GT3 Vehicle Physics
 
+> Historical Phase 1 implementation, merged in PR #1 and preserved in `src/physics/phase1-reference.js`. The active Phase 2 engine replaces its single-track model; see [Phase 2 four-wheel physics](FOUR_WHEEL_TYRES.md) for the current behaviour and telemetry.
+
 ## Design
-The engine in `src/physics/engine.js` is independent of Three.js and uses SI units. An accumulator steps at 120 Hz and limits catch-up to 250 ms per render frame. This deliberately discards excess elapsed time following pauses to avoid a simulation backlog.
+The Phase 1 reference engine is independent of Three.js and uses SI units. An accumulator steps at 120 Hz and limits catch-up to 250 ms per render frame. This deliberately discards excess elapsed time following pauses to avoid a simulation backlog.
 
 | Parameter | Prototype value |
 | --- | --- |
@@ -26,7 +28,7 @@ Longitudinal acceleration combines approximate engine torque through gear ratios
 - `accel`: change of speed divided by the fixed step. Regression tests check consistency with the net force and mass, including the final stopping step.
 - Invalid, null or non-object controls use neutral input; invalid numeric values are sanitized, and normal inputs are clamped.
 
-## Next engineering work
+## Historical next engineering work
 - Validate with synthetic benchmarks and, if available, lawfully provided measured reference data.
 - Four-wheel tyre slip/load model, suspension geometry and weight transfer.
 - Engine/transmission inertia, clutch, differential, individual wheel torque, ABS and TC.

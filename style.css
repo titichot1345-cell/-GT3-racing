@@ -15,3 +15,13 @@ button[data-control="throttle"] { border-color: #5ab58b; color: #b8ffd9; }
 button[data-control="brake"] { border-color: #e36d6d; color: #ffc2c2; }
 button.reset { height: 2.8rem; font-size: .7rem; }
 @media (max-width: 380px) { button { min-width: 2.7rem; padding: .4rem; } .telemetry { gap: .5rem; } }
+
+#tyre-panel { position: absolute; top: max(1rem, env(safe-area-inset-top)); right: max(1rem, env(safe-area-inset-right)); background: #101820e6; color: #fff; border: 1px solid #53606c; border-radius: .5rem; padding: .6rem; font-size: .72rem; font-variant-numeric: tabular-nums; pointer-events: none; }
+#tyre-panel h2 { margin: 0 0 .35rem; color: #b8c4ce; font-size: .75rem; letter-spacing: .08em; }
+#tyre-panel table { border-collapse: collapse; }
+#tyre-panel th, #tyre-panel td { text-align: right; padding: .22rem .35rem; white-space: nowrap; }
+#tyre-panel th:first-child { text-align: left; }
+#tyre-panel thead th { color: #b8c4ce; font-weight: 500; }
+#tyre-panel tbody tr { border-top: 1px solid #35424d; }
+@media (max-width: 600px) { #tyre-panel { top: 9.7rem; left: max(1rem, env(safe-area-inset-left)); right: auto; } }
+@media (max-height: 420px) and (max-width: 600px) { #tyre-panel { top: max(.5rem, env(safe-area-inset-top)); right: max(.5rem, env(safe-area-inset-right)); left: auto; transform: scale(.8); transform-origin: top right; } }

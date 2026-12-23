@@ -1,9 +1,10 @@
 # Roadmap
-1. Phase 1 — Three.js 0.180.0 / WebGL 2 and vehicle physics foundation: 120 Hz stepping, generic powertrain, braking, steering, limited grip, drag and downforce; keyboard/touch test lab, reproducible local build and regression/browser tests.
-2. Phase 2 — Refine the physical model: individual wheels, slip, suspension, load transfer, differential, ABS/TC and telemetry calibration.
-3. Original cars and tracks.
-4. Racing AI and race management.
-5. Web Audio and mobile optimization.
-6. CI, build, deploy, release, security, backup and AI review after compatibility and quota checks.
+1. Phase 1 — Three.js 0.180.0 / WebGL 2 and vehicle physics foundation: merged via PR #1 into `phase-1-foundation`. Local regression and headless WebGL 2 checks passed.
+2. Phase 2 — Four-wheel tyre physics: independent wheel rotation, contact slip and forces, combined grip, yaw dynamics, static axle loads plus downforce, and live per-wheel telemetry. Implemented on `phase-2-four-wheel-tyres` for review against the merged foundation.
+3. Proposed next engineering stage — suspension geometry, individual vertical loads, pitch/roll and dynamic load transfer.
+4. Further vehicle development — powertrain inertia, clutch, differential, ABS/TC, tyre curves, variable surfaces and calibration.
+5. Original cars, tracks, collisions and race management / racing AI.
+6. Web Audio and physical-device mobile optimization.
+7. CI, build, deploy, release, security, backup and AI review after compatibility and quota checks.
 
-Phase 1 passes local numerical, input, build and headless WebGL 2 tests. The car is a geometric placeholder on a grid. Three.js is bundled into dist/ from the version-locked npm dependency; no runtime CDN is required. Real mobile hardware validation remains pending. Phase 2 has not started.
+The current car remains a geometric placeholder on a flat grid. Three.js is bundled into dist/ from a version-locked npm dependency; no runtime CDN is required. Real mobile hardware validation and real-car model calibration remain pending. Future stages are proposals, not activated features.

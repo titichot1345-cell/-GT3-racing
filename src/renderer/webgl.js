@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CAR, WHEEL_LAYOUT } from '../physics/engine.js';
 
 export function createRenderer(canvas) {
   const context = canvas.getContext('webgl2', { antialias: true });
@@ -26,16 +27,25 @@ export function createRenderer(canvas) {
   box(1.9, 0.55, 4.5, 0, 0.59, 0, paint);
   box(1.35, 0.45, 1.8, 0, 1.06, 0.1, dark);
   box(2.0, 0.12, 0.48, 0, 1.12, 1.95, dark);
-  const front = [];
-  for (const x of [-0.94, 0.94]) {
-    for (const z of [-1.4, 1.4]) {
-      const pivot = new THREE.Group();
-      pivot.position.set(x, 0.33, z);
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.28, 16), rubber);
-      wheel.rotation.z = Math.PI / 2;
-      pivot.add(wheel); car.add(pivot);
-      if (z < 0) front.push(pivot);
+  const wheelVisuals = {};
+  const rim = new THREE.MeshStandardMaterial({ color: 0x858f99 });
+  for (const w of WHEEL_LAYOUT) {
+    const pivot = new THREE.Group();
+    pivot.position.set(w.lateral, CAR.wheelRadius, -w.longitudinal);
+    const roll = new THREE.Group();
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(CAR.wheelRadius, CAR.wheelRadius, 0.28, 16), rubber);
+    wheel.rotation.z = Math.PI / 2;
+    const rimMesh = new THREE.Mesh(new THREE.CylinderGeometry(.20, .20, .294, 12), rim);
+    rimMesh.rotation.z = Math.PI / 2;
+    roll.add(wheel, rimMesh);
+    // A small rim mark makes independently rotating wheels visible.
+    for (const side of [-1, 1]) {
+      const mark = new THREE.Mesh(new THREE.BoxGeometry(.008, .14, .035), dark);
+      mark.position.set(side * .15, .08, 0);
+      roll.add(mark);
     }
+    pivot.add(roll); car.add(pivot);
+    wheelVisuals[w.id] = { pivot, roll };
   }
   scene.add(car);
   let width = 0, height = 0;
@@ -47,7 +57,11 @@ export function createRenderer(canvas) {
     }
     car.position.set(state.x, 0, state.z);
     car.rotation.y = -state.heading;
-    for (const wheel of front) wheel.rotation.y = -state.steerAngle;
+    for (const wheel of state.wheels) {
+      const visual = wheelVisuals[wheel.id];
+      visual.pivot.rotation.y = -wheel.steerAngle;
+      visual.roll.rotation.x = -wheel.angle;
+    }
     grid.position.set(Math.floor(state.x / 5) * 5, 0, Math.floor(state.z / 5) * 5);
     camera.position.set(state.x - Math.sin(state.heading) * 8, 4.5, state.z + Math.cos(state.heading) * 8);
     camera.lookAt(state.x + Math.sin(state.heading) * 4, 0.9, state.z - Math.cos(state.heading) * 4);
