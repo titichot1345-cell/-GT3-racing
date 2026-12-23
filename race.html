@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>GT3 Racing • Phase 7</title>
+  <title>GT3 Racing • Phase 8</title>
   <link rel="stylesheet" href="race.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
 </head>
@@ -103,6 +103,11 @@
         <label>คู่แข่ง<input id="rivals" type="range" min="0" max="100"><output></output></label>
         <label>ยางและสนาม<input id="effects" type="range" min="0" max="100"><output></output></label>
       </div>
+      <div class="bar"><label for="light">แสงสนาม</label>
+        <select id="light">
+          <option value="day">กลางวัน</option><option value="sunset">แสงเย็น</option>
+          <option value="overcast">เมฆครึ้ม</option>
+        </select></div>
       <div class="bar"><label for="quality">กราฟิก</label>
         <select id="quality">
           <option value="auto">อัตโนมัติ</option><option value="low">ต่ำ • 60%</option>

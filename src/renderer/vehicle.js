@@ -12,11 +12,11 @@ export function createVehicle() {
   frame.position.y = -SUSPENSION.cgHeight;
   car.add(body);
   body.add(frame);
-  const paint = new THREE.MeshStandardMaterial({ color: 0xdb2335, roughness: .45 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x213245, roughness: .25 });
+  const paint = new THREE.MeshStandardMaterial({ name: 'paint', color: 0xdb2335, roughness: .45 });
+  const glass = new THREE.MeshStandardMaterial({ name: 'glass', color: 0x213245, roughness: .25 });
   const trim = new THREE.MeshStandardMaterial({ color: 0x20262e });
-  const rubber = new THREE.MeshStandardMaterial({ color: 0x101217 });
-  const metal = new THREE.MeshStandardMaterial({ color: 0xc0cbd4, metalness: .25 });
+  const rubber = new THREE.MeshStandardMaterial({ name: 'rubber', color: 0x101217 });
+  const metal = new THREE.MeshStandardMaterial({ name: 'rim', color: 0xc0cbd4, metalness: .25 });
   const marker = new THREE.MeshBasicMaterial({ color: 0xffc447 });
   const lamps = new THREE.MeshBasicMaterial({ color: 0xff534a });
 

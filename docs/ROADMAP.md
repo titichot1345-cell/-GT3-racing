@@ -5,7 +5,8 @@
 4. Phase 4 — [Powertrain and driver aids](POWERTRAIN.md). Crank inertia, clutch, limited-slip rear differential, ABS, TC, a tyre force curve and dry/wet/split grip profiles merged via PR #4 at `f7ab8dd4`. Settings are tuned against simulator tests. Measured car calibration remains open.
 5. Phase 5 — [Sprint race](SPRINT.md). Original practice circuit, local GLB packs, driving assist, AI opponents, simplified contact and a timed one-lap finish merged via PR #5 at `11b3fd3a`.
 6. Phase 6 — [Race audio and performance](AUDIO.md). Three engine profiles, optional local recordings, stereo rivals and surface audio, graphics presets and live telemetry merged via PR #6 at `10353175`. Physical-device validation remains open.
-7. Phase 7 — [Vehicle-specific physics](VEHICLES.md). Three sprint profiles, per-car shift schedules, gear and torque displays, assisted corner speeds and a solo comparison lap.
+7. Phase 7 — [Vehicle-specific physics](VEHICLES.md). Three sprint profiles, per-car shift schedules, gear and torque displays, assisted corner speeds and a solo comparison lap. Merged via PR #7 at `04b3ec9b`.
+8. Phase 8 — Track lighting and car shadows. Three sky presets, material-specific reflections and scalable shadows are ready for review.
 
 CI, build automation, deployment, releases, security, backups and AI review remain deferred pending compatibility and quota checks.
 
