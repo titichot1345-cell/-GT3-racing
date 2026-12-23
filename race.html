@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>GT3 Racing • Phase 10</title>
+  <title>GT3 Racing • Phase 11</title>
   <link rel="stylesheet" href="race.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
 </head>
@@ -27,6 +27,7 @@
       <div id="raceSetup"><label for="laps">จำนวนรอบ</label>
         <select id="laps"><option value="1">1 รอบ</option><option value="3">3 รอบ</option><option value="5">5 รอบ</option></select>
       </div>
+      <button id="stintSetup" aria-label="ตั้งค่ายาง น้ำมัน และสภาพสนาม"></button>
       <div id="listening" hidden></div>
     </div>
     <div id="dock">
@@ -55,6 +56,17 @@
       <button id="pause" aria-label="หยุดชั่วคราว"><span class="bars"></span></button>
     </nav>
     <canvas id="map" width="300" height="320" aria-label="แผนที่สนาม"></canvas>
+    <aside id="stintHud" class="tile" aria-label="ข้อมูลยางและน้ำมัน">
+      <div class="stintFuel"><span id="stintWeather">แห้ง</span><b id="fuel">— L</b></div>
+      <progress id="fuelLevel" max="1" value="1" aria-label="น้ำมันคงเหลือ"></progress>
+      <div id="compoundLabel"></div>
+      <div id="tyreGrid">
+        <div id="tyreFL"><small>FL</small><b>—</b><span>—</span></div>
+        <div id="tyreFR"><small>FR</small><b>—</b><span>—</span></div>
+        <div id="tyreRL"><small>RL</small><b>—</b><span>—</span></div>
+        <div id="tyreRR"><small>RR</small><b>—</b><span>—</span></div>
+      </div>
+    </aside>
     <div id="notice"></div><div id="cameraMode" hidden></div>
     <output id="metrics" hidden></output>
     <div id="speedo" class="tile">
@@ -117,6 +129,13 @@
       <div class="bar"><small>GT3 &nbsp; / &nbsp; SETUP</small><button id="done">เสร็จ</button></div>
       <h2 id="settingsTitle">ตั้งค่ารถ เสียง และภาพ</h2>
       <div class="bar driving-aids"><label for="raceABS">ABS ป้องกันล้อล็อก</label><input type="checkbox" id="raceABS" checked><label for="raceTC">TC ควบคุมล้อหมุนฟรี</label><input type="checkbox" id="raceTC" checked></div>
+      <fieldset id="stintOptions">
+        <legend>การเตรียมรถก่อนออกแข่ง</legend>
+        <div class="bar"><label for="weather">พื้นสนาม</label><select id="weather"><option value="dry">แห้ง</option><option value="wet">เปียก</option></select></div>
+        <div class="bar"><label for="compound">ชนิดยาง</label><select id="compound"><option value="auto">ตามสภาพสนาม</option><option value="slick">สลิค</option><option value="wet">ยางฝน</option></select></div>
+        <div class="bar"><label for="fuelLoad">น้ำมันเริ่มต้น</label><select id="fuelLoad"><option value="auto">ตามระยะการแข่งขัน</option><option value="light">เบา • 12 ลิตร</option><option value="full">เต็มถัง</option></select></div>
+        <p id="stintHelp">เลือกก่อนเริ่มแข่ง • ไม่บังคับเข้าพิต</p>
+      </fieldset>
       <div class="channels">
         <label>เสียงรวม<input id="volume" type="range" min="0" max="100"><output></output></label>
         <label>เครื่องยนต์<input id="engine" type="range" min="0" max="100"><output></output></label>

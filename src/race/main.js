@@ -1,4 +1,5 @@
 import { showSpecs } from './specs.js';
+import { COMPOUNDS } from '../physics/stint.js';
 import { STEP } from '../physics/engine.js';
 import { createRace } from './race.js';
 import { lapCount } from './timing.js';
@@ -34,10 +35,22 @@ const monitor = createMonitor(matchMedia('(pointer: coarse)').matches);
 const options = settings(changed => {
   race?.physics.configure({abs:options.abs,tc:options.tc});
   if (view && changed) {
-    view.configure(monitor.configure(options.quality), options.light);
+    view.configure(monitor.configure(options.quality), sceneLight());
+    setupLabel();
     dirty = true;
   }
 }, sound);
+const sceneLight = () => ((mode === 'garage' || mode === 'loading' ? options.weather : race?.physics.state.stint?.weather) === 'wet' ? 'overcast' : options.light);
+const compoundName = c => c === 'wet' ? 'ยางฝน' : 'สลิค';
+function setupLabel() {
+  el('stintSetup').textContent = (options.weather === 'wet' ? 'พื้นเปียก' : 'พื้นแห้ง') + ' · ' +
+    compoundName(options.compound === 'auto' ? (options.weather === 'wet' ? 'wet' : 'slick') : options.compound) +
+    ' · ' + ({auto:'น้ำมันตามระยะ',light:'12 L',full:'เต็มถัง'}[options.fuel]);
+}
+function lockSetup(locked) {
+  el('stintOptions').disabled = locked;
+  el('stintHelp').textContent = locked ? 'กลับไปเลือกรถเพื่อเปลี่ยนการตั้งค่าก่อนเริ่มแข่ง' : 'เลือกก่อนเริ่มแข่ง • ไม่บังคับเข้าพิต';
+}
 let preview, solo = false, chosenLaps = 1;
 try { chosenLaps = lapCount(Number(localStorage.getItem('gt3-laps'))); } catch { /* optional */ }
 el('laps').value = chosenLaps;
@@ -147,6 +160,7 @@ function selectCar(change, single = false) {
   models = pack.fleet.slice(selected).concat(pack.fleet.slice(0, selected));
   race = createRace(pack.course, single ? 1 : models.length, models, single ? 1 : chosenLaps);
   race.session.assist = assist;
+  setupLabel();
   race.physics.configure({abs:options.abs,tc:options.tc});
   const count = 'CAR  0' + (selected + 1) + ' / 0' + models.length;
   el('counter').textContent = hasRecording() ? count + '   •   ONBOARD' : count;
@@ -159,6 +173,8 @@ function selectCar(change, single = false) {
 }
 function garage() {
   mode = 'garage';
+  lockSetup(false);
+  view.configure(monitor.configure(options.quality), sceneLight());
   input.reset();
   el('overlay').hidden = el('hud').hidden = el('loading').hidden = true;
   el('garage').hidden = false;
@@ -182,7 +198,7 @@ async function load(files, circuit = files ? 'imported' : 'club') {
     el('trackChoice').value=circuit;
     el('trackChoice').querySelector('[value="imported"]').textContent='Spa / สนามจากไฟล์';
     view = createView(el('world'), pack);
-    view.configure(monitor.configure(options.quality, performance.now() - began), options.light);
+    view.configure(monitor.configure(options.quality, performance.now() - began), sceneLight());
     paintMap = minimap(pack.course);
     selected = 0;
     el('name').textContent = pack.title === 'Spa-1992-Mobile' ? 'Spa-Francorchamps' : pack.title;
@@ -206,6 +222,10 @@ function start(single) {
   view.resetCamera();
   solo = single;
   selectCar(0, single);
+  race = createRace(pack.course, single ? 1 : models.length, models, single ? 1 : chosenLaps, options);
+  race.session.assist = assist;
+  race.physics.configure({abs:options.abs,tc:options.tc});
+  lockSetup(true);
   el('sessionType').textContent = single ? 'GT3 / SOLO' : 'GT3 / ' + race.session.totalLaps + ' LAP';
   el('garage').hidden = el('overlay').hidden = true;
   el('hud').hidden = false;
@@ -213,6 +233,7 @@ function start(single) {
   accumulator = 0;
   last = performance.now();
   mode = 'driving';
+  view.configure(monitor.configure(options.quality), sceneLight());
   sound.update(soundFrame(race, pack, models, options.mix, cameraMode===1||cameraMode===4));
   sound.start(true);
 }
@@ -264,6 +285,22 @@ function hud() {
   el('cameraMode').hidden=performance.now()>cameraNoticeUntil;
   el('notice').textContent = countdown > 0 ? Math.ceil(countdown) : race.session.time < .85 ? 'GO' :
     race.session.flash ? 'ชน' : s.longitudinalSpeed < -2 ? 'กดคืนรถ' : '';
+  const stint = s.stint;
+  if (stint) {
+    el('stintWeather').textContent = stint.weather === 'wet' ? 'พื้นเปียก' : 'พื้นแห้ง';
+    el('fuel').textContent = stint.litres.toFixed(1) + ' L';
+    el('fuel').classList.toggle('lowFuel', stint.litres < 3);
+    el('fuelLevel').value = stint.litres / stint.capacity;
+    el('compoundLabel').textContent = compoundName(stint.compound) + ' • ยางคงเหลือ';
+    const optimum = COMPOUNDS[stint.compound].optimum;
+    for (let i=0;i<4;i++) {
+      const cell = el('tyre'+s.wheels[i].id), tyre = stint.tyres[i];
+      cell.querySelector('b').textContent = Math.round(tyre.temperature) + '°';
+      cell.querySelector('span').textContent = Math.round((1-tyre.wear)*100) + '%';
+      cell.dataset.heat = tyre.temperature < optimum-18 ? 'cold' : tyre.temperature > optimum+18 ? 'hot' : 'good';
+    }
+    if (stint.empty && countdown <= 0) el('notice').textContent = 'น้ำมันหมด';
+  }
   paintMap();
 }
 function frame(now) {

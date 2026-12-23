@@ -7,8 +7,9 @@
 6. Phase 6 — [Race audio and performance](AUDIO.md). Three engine profiles, optional local recordings, stereo rivals and surface audio, graphics presets and live telemetry merged via PR #6 at `10353175`. Physical-device validation remains open.
 7. Phase 7 — [Vehicle-specific physics](VEHICLES.md). Three sprint profiles, per-car shift schedules, gear and torque displays, assisted corner speeds and a solo comparison lap. Merged via PR #7 at `04b3ec9b`.
 8. Phase 8 — Track lighting and car shadows. Three sky presets, material-specific reflections and scalable shadows merged via PR #8 at `6cdc0572`. The Spa route, runoff collision and cartoon circuit update merged via PR #9 at `e4868b05`.
-9. Phase 9 — Multi-lap races, sector clocks, session best laps and finish classification. PR #10 awaiting merge.
-10. Phase 10 — [Albert Park and race dynamics](ALBERT-PARK.md). Modern mapped circuit with original scenery, four independent terrain contacts, grade effects, Ackermann steering and five camera modes.
+9. Phase 9 — Multi-lap races, sector clocks, session best laps and finish classification. Merged via PR #10.
+10. Phase 10 — [Albert Park and race dynamics](ALBERT-PARK.md). Modern mapped circuit with original scenery, four independent terrain contacts, grade effects, Ackermann steering and five camera modes. Merged via PR #11.
+11. Phase 11 — [Stint management](STINT.md). Independent tyre temperature/wear, wet and dry compounds, fuel consumption and mass, configurable pre-race setup and live HUD.
 
 CI, build automation, deployment, releases, security, backups and AI review remain deferred pending compatibility and quota checks.
 

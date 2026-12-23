@@ -68,6 +68,11 @@ export function torqueAt(car, rpm) {
 export function advancePowertrain(s, car, input, dt) {
   const drive = car.drive ?? DRIVE;
   const d = s.powertrain, left = s.wheels[2], right = s.wheels[3];
+  if (s.stint?.empty) {
+    Object.assign(d, {omega:0, engineTorque:0, clutch:0, clutchTorque:0, axleTorque:0, transferTorque:0, limiter:false});
+    left.driveTorque = right.driveTorque = s.rpm = 0;
+    return;
+  }
   const g = ratio(car, s.gear);
   const mean = (left.omega + right.omega) / 2;
   d.shaftRPM = mean * g * rpmPerRad;

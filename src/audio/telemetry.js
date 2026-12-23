@@ -27,7 +27,7 @@ export function soundFrame(race, pack, models, mix = defaults, far = false) {
   const spec = race.physics.car;
   const voices = [{ name: profile(models[0].title), speed: s.speed, rpm: s.rpm,
     gear: s.gear, load: unit(d.engineTorque / (spec.curve ? torqueAt(spec, s.rpm) : 480)), cut: d.limiter,
-    gain: far ? .76 : 1, pan: 0, brightness: far ? .38 : .82 }];
+    gain: s.stint?.empty ? 0 : far ? .76 : 1, pan: 0, brightness: far ? .38 : .82 }];
   const sn = Math.sin(s.heading), cs = Math.cos(s.heading);
   for (let i = 1; i < race.cars.length; i++) {
     const other = race.cars[i], p = pack.course.at(other.distance, other.offset);
