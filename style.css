@@ -1,10 +1,24 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: #101820; color: #fff; font-family: system-ui, sans-serif; overflow: hidden; }
 canvas { display: block; width: 100vw; height: 100dvh; }
-main { position: absolute; top: max(1rem, env(safe-area-inset-top)); left: max(1rem, env(safe-area-inset-left)); pointer-events: none; }
-h1 { margin: 0; font-size: clamp(1.5rem, 5vw, 2.6rem); }
+.panels {
+  --edge: 1rem;
+  position: absolute;
+  top: max(var(--edge), env(safe-area-inset-top));
+  left: max(var(--edge), env(safe-area-inset-left));
+  right: max(var(--edge), env(safe-area-inset-right));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .6rem;
+  pointer-events: none;
+}
+.lab-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+#camera { pointer-events: auto; min-width: 5.4rem; height: 2.3rem; padding: .35rem; font-size: .75rem; }
+h1 { margin: 0; font-size: clamp(1.3rem, 3.6vw, 2rem); }
 #status { color: #b8c4ce; margin: .3rem 0 .8rem; font-size: .8rem; }
-.telemetry { display: flex; gap: 1rem; background: #101820d9; border: 1px solid #53606c; padding: .75rem; border-radius: .5rem; font-variant-numeric: tabular-nums; }
+.telemetry { display: flex; justify-content: space-between; gap: .8rem; white-space: nowrap; background: #101820d9; border: 1px solid #53606c; padding: .75rem; border-radius: .5rem; font-variant-numeric: tabular-nums; }
+#speed { display: inline-block; width: 3.1ch; text-align: right; }
 .telemetry strong { font-size: 1.5rem; }
 .telemetry small { color: #acbac7; }
 #controls { position: absolute; bottom: max(1rem, env(safe-area-inset-bottom)); left: max(.7rem, env(safe-area-inset-left)); right: max(.7rem, env(safe-area-inset-right)); display: flex; justify-content: space-between; align-items: end; gap: .5rem; }
@@ -15,3 +29,38 @@ button[data-control="throttle"] { border-color: #5ab58b; color: #b8ffd9; }
 button[data-control="brake"] { border-color: #e36d6d; color: #ffc2c2; }
 button.reset { height: 2.8rem; font-size: .7rem; }
 @media (max-width: 380px) { button { min-width: 2.7rem; padding: .4rem; } .telemetry { gap: .5rem; } }
+
+#tyre-panel { background: #101820e6; color: #fff; border: 1px solid #53606c; border-radius: .5rem; padding: .6rem; font-size: .72rem; font-variant-numeric: tabular-nums; pointer-events: none; }
+#tyre-panel h2 { margin: 0 0 .35rem; color: #b8c4ce; font-size: .75rem; letter-spacing: .08em; }
+#tyre-panel table { border-collapse: collapse; }
+#tyre-panel th, #tyre-panel td { text-align: right; padding: .22rem .35rem; white-space: nowrap; }
+#tyre-panel th:first-child { text-align: left; }
+#tyre-panel thead th { color: #b8c4ce; font-weight: 500; }
+#tyre-panel tbody tr { border-top: 1px solid #35424d; }
+@media (max-width: 620px) and (min-height: 421px) {
+  .panels { flex-direction: column; }
+}
+@media (max-height: 540px), (max-width: 380px) {
+  .panels { --edge: .55rem; gap: .4rem; }
+  h1 { font-size: 1.15rem; }
+  #camera { height: 2.1rem; min-width: 4.7rem; font-size: .68rem; }
+  #status { margin: .12rem 0 .4rem; font-size: .7rem; }
+  .telemetry { gap: .45rem; padding: .45rem; }
+  .telemetry strong { font-size: 1.15rem; }
+  .telemetry small { font-size: .68rem; }
+  #tyre-panel { padding: .38rem; font-size: .66rem; }
+  #tyre-panel h2 { font-size: .65rem; margin-bottom: .15rem; }
+  #tyre-panel th, #tyre-panel td { padding: .1rem .24rem; }
+}
+@media (max-height: 420px) {
+  #controls { bottom: max(.55rem, env(safe-area-inset-bottom)); }
+  #controls button { height: 2.8rem; padding: .4rem; }
+}
+@media (max-height: 420px) and (max-width: 460px) {
+  .panels { --edge: .3rem; gap: .2rem; }
+  .lab-heading h1, #status.ready, #tyre-panel h2 { display: none; }
+  #camera { margin-bottom: .2rem; }
+  .telemetry { flex-direction: column; gap: 0; padding: .24rem; }
+  .telemetry strong { font-size: .93rem; }
+  #tyre-panel th, #tyre-panel td { padding: .1rem .15rem; }
+}

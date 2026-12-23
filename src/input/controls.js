@@ -37,3 +37,20 @@ export function createControls(root, onReset) {
   return { read: () => ({ throttle: Number(active('throttle')), brake: Number(active('brake')),
     steer: Number(active('right')) - Number(active('left')) }) };
 }
+
+// Camera selection is independent of driving inputs and survives a car reset.
+export function createViewSelector(button, views) {
+  let index = 0;
+  const show = () => { button.textContent = 'View · ' + views[index]; };
+  function cycle() {
+    index = (index + 1) % views.length;
+    show();
+  }
+  show();
+  button.disabled = false;
+  button.addEventListener('click', cycle);
+  window.addEventListener('keydown', event => {
+    if (event.code === 'KeyC' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) cycle();
+  });
+  return () => views[index];
+}

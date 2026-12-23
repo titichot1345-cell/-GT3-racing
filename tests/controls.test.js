@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createControls } from '../src/input/controls.js';
+import { createControls, createViewSelector } from '../src/input/controls.js';
 
 class Element extends EventTarget {
   constructor(action) { super(); this.dataset = { control: action }; }
@@ -72,4 +72,25 @@ test('focus loss and hidden document release active commands', () => {
   f.document.hidden = true;
   f.emit(f.document, 'visibilitychange');
   assert.deepEqual(f.controls.read(), neutral);
+});
+
+test('camera click and key cycle views without changing driving inputs', () => {
+  const f = fixture();
+  const button = new Element();
+  const view = createViewSelector(button, ['Right', 'Rear', 'Left']);
+  f.key('KeyW');
+  assert.equal(view(), 'Right');
+  f.emit(button, 'click');
+  assert.equal(view(), 'Rear');
+  f.key('KeyC');
+  assert.equal(view(), 'Left');
+  f.key('KeyC', true);
+  f.emit(f.window, 'keydown', { code: 'KeyC', ctrlKey: true });
+  assert.equal(view(), 'Left');
+  assert.equal(f.controls.read().throttle, 1);
+  f.key('KeyR');
+  assert.equal(view(), 'Left');
+  assert.deepEqual(f.controls.read(), neutral);
+  f.emit(button, 'click');
+  assert.equal(view(), 'Right');
 });

@@ -3,16 +3,34 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>GT3 Racing | Vehicle Physics Lab</title>
+  <title>GT3 Racing | Four-Wheel Tyre Lab</title>
   <link rel="stylesheet" href="style.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
   <canvas id="track" aria-label="3D vehicle physics testing surface"></canvas>
-  <main>
-    <h1>GT3 Racing</h1><p id="status" role="status">Initializing renderer…</p>
-    <div class="telemetry"><div><strong id="speed">0</strong><small> km/h</small></div><div><strong id="gear">1</strong><small> gear</small></div><div><strong id="rpm">1000</strong><small> rpm</small></div></div>
-  </main>
+  <div class="panels">
+    <main>
+      <div class="lab-heading">
+        <h1>GT3 Racing</h1>
+        <button id="camera" type="button" title="Change camera (C)" aria-keyshortcuts="C" disabled>View</button>
+      </div>
+      <p id="status" role="status">Initializing renderer…</p>
+      <div class="telemetry"><div><strong id="speed">0</strong><small> km/h</small></div><div><strong id="gear">1</strong><small> gear</small></div><div><strong id="rpm">1000</strong><small> rpm</small></div></div>
+    </main>
+    <section id="tyre-panel" aria-label="Four-wheel tyre telemetry">
+      <h2>TYRES</h2>
+      <table>
+        <thead><tr><th>Wheel</th><th>Load N</th><th>Slip %</th><th>Angle °</th><th>Grip %</th></tr></thead>
+        <tbody>
+          <tr data-wheel="FL"><th scope="row">FL</th><td data-field="load">—</td><td data-field="slip">—</td><td data-field="angle">—</td><td data-field="grip">—</td></tr>
+          <tr data-wheel="FR"><th scope="row">FR</th><td data-field="load">—</td><td data-field="slip">—</td><td data-field="angle">—</td><td data-field="grip">—</td></tr>
+          <tr data-wheel="RL"><th scope="row">RL</th><td data-field="load">—</td><td data-field="slip">—</td><td data-field="angle">—</td><td data-field="grip">—</td></tr>
+          <tr data-wheel="RR"><th scope="row">RR</th><td data-field="load">—</td><td data-field="slip">—</td><td data-field="angle">—</td><td data-field="grip">—</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
   <section id="controls" aria-label="Driving controls">
     <div class="steering"><button data-control="left" aria-label="Steer left">◀</button><button data-control="right" aria-label="Steer right">▶</button></div>
     <button data-reset class="reset">RESET</button>
