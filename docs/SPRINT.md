@@ -1,6 +1,8 @@
 # Sprint race
 
-The lab and the race share a fixed-step solver. Named cars in sprint and solo runs use [vehicle-specific parameters](VEHICLES.md). Race mode has a three-second countdown, one timed lap, standings, a minimap, a finish screen and one to four cars. The timer includes the short approach from the starting grid. A vehicle completes a lap after its unwrapped progress crosses one full route length. Crossing the line from the grid starts the lap without awarding a finish.
+The lab and the race share a fixed-step solver. Named cars in sprint and solo runs use [vehicle-specific parameters](VEHICLES.md). Race mode has a three-second countdown, one, three or five timed laps, standings, a minimap, a finish screen and one to four cars. The race clock includes the approach from the starting grid. The first forward crossing starts the lap clock. Three equally spaced checkpoints record sector times and the last checkpoint completes the lap. Reverse recrossings do not increment the counter. Race timing runs at the simulation tick rate, and recovery does not reset timing or advance distance. The selected race length persists locally. Solo remains a one-lap test.
+
+Cars on different laps share the same physical circuit. Contact and following use the shortest signed distance around the loop, while classification uses unwrapped progress and recorded finish times. Cars that finish before the player continue driving at race pace. The session freezes when the player finishes, so competitors still running are marked accordingly. The results table shows the classification at that moment and the player's best lap and splits. There are no track-limit penalties, pit services, tyre wear or persistent leaderboards.
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>GT3 Racing • Cartoon Circuit</title>
+  <title>GT3 Racing • Phase 9</title>
   <link rel="stylesheet" href="race.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
 </head>
@@ -19,7 +19,13 @@
         <label class="tile" id="import">เปิดชุด GLB<input id="files" type="file" accept=".glb" multiple></label>
       </div>
     </header>
-    <div id="venue"><small>SPRINT &nbsp; / &nbsp; 01 LAP</small><h1 id="name"></h1><div id="details"></div><div id="listening" hidden></div></div>
+    <div id="venue">
+      <h1 id="name"></h1><div id="details"></div>
+      <div id="raceSetup"><label for="laps">จำนวนรอบ</label>
+        <select id="laps"><option value="1">1 รอบ</option><option value="3">3 รอบ</option><option value="5">5 รอบ</option></select>
+      </div>
+      <div id="listening" hidden></div>
+    </div>
     <div id="dock">
       <div class="picker">
         <button id="prev" aria-label="รถคันก่อนหน้า">‹</button>
@@ -32,7 +38,13 @@
     <p id="hint">กดคันเร่งค้างเพื่อขับตามโค้ง ใช้ซ้าย–ขวาเปลี่ยนไลน์แซง</p>
   </main>
   <section id="hud" hidden>
-    <div id="timing" class="tile"><b id="rank"></b><span id="clock"></span></div>
+    <div id="timing" class="tile">
+      <div class="raceClock"><b id="rank"></b><span id="clock"></span></div>
+      <div id="lapLine"></div>
+      <div class="lapClock"><span>รอบนี้</span><b id="lapClock">—</b></div>
+      <div class="lapClock"><span>ดีที่สุด</span><b id="bestLap">—</b></div>
+      <div id="lastLap" hidden></div>
+    </div>
     <nav>
       <button id="assist" aria-pressed="true">ช่วยขับ</button>
       <button id="view">กล้อง</button>
@@ -57,6 +69,10 @@
       <small id="sessionType">GT3 / SPRINT</small>
       <h2 id="result"></h2>
       <p id="summary"></p>
+      <div id="raceResults" hidden>
+        <table aria-label="อันดับเมื่อจบการแข่งขัน"><thead><tr><th>อันดับ / รถ</th><th>รอบ</th><th>เวลารวม</th></tr></thead><tbody id="classification"></tbody></table>
+        <table class="lapHistory" aria-label="เวลาต่อรอบ"><thead><tr><th>รอบ</th><th>S1</th><th>S2</th><th>S3</th><th>เวลา</th></tr></thead><tbody id="lapHistory"></tbody></table>
+      </div>
       <button class="go" id="resume">ขับต่อ</button>
       <button id="retry">เริ่มใหม่</button>
       <button id="exit">เลือกรถ</button>

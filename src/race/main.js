@@ -1,6 +1,7 @@
 import { showSpecs } from './specs.js';
 import { STEP } from '../physics/engine.js';
 import { createRace } from './race.js';
+import { lapCount } from './timing.js';
 import { localPack, practicePack } from './assets.js';
 import { createView } from './view.js';
 import { soundFrame, profile } from '../audio/telemetry.js';
@@ -35,7 +36,35 @@ const options = settings(changed => {
     dirty = true;
   }
 }, sound);
-let preview, solo = false;
+let preview, solo = false, chosenLaps = 1;
+try { chosenLaps = lapCount(Number(localStorage.getItem('gt3-laps'))); } catch { /* optional */ }
+el('laps').value = chosenLaps;
+el('laps').onchange = () => {
+  chosenLaps = lapCount(Number(el('laps').value));
+  try { localStorage.setItem('gt3-laps', chosenLaps); } catch { /* optional */ }
+};
+const lapStr = value => value === null ? '—' : fmt(value);
+
+function resultTables() {
+  const rows = el('classification'), history = el('lapHistory');
+  rows.replaceChildren();
+  history.replaceChildren();
+  function row(container, columns, highlighted) {
+    const tr = container.insertRow();
+    tr.classList.toggle('highlighted', highlighted);
+    columns.forEach(text => { tr.insertCell().textContent = text; });
+  }
+  race.standings().forEach((driver, place) => {
+    const model = models[race.cars.indexOf(driver)];
+    const label = titles[model.title] ?? model.title;
+    row(rows, [(place + 1) + '. ' + label + (driver === race.player ? ' (คุณ)' : ''),
+      driver.timing.laps.length + '/' + race.session.totalLaps,
+      driver.finish === null ? 'ยังแข่งอยู่' : fmt(driver.finish)], driver === race.player);
+  });
+  const { best, laps } = race.player.timing;
+  laps.forEach((lap, index) => row(history, [String(index + 1), ...lap.sectors.map(fmt),
+    fmt(lap.time)], lap.time === best));
+}
 function stopPreview() {
   if (!preview) return;
   clearInterval(preview);
@@ -97,7 +126,7 @@ function minimap(course) {
     ctx.strokeStyle = 'white';
     ctx.stroke(track);
     for (let i = race.cars.length - 1; i >= 0; i--) {
-      const p = course.at(race.cars[i].distance);
+      const p = course.at(race.cars[i].distance, race.cars[i].offset);
       ctx.beginPath();
       ctx.arc(...point(p.x, p.z), i ? 8 : 12, 0, 2 * Math.PI);
       ctx.fillStyle = i ? '#ff6945' : '#dcff40';
@@ -114,7 +143,7 @@ function selectCar(change, single = false) {
   dirty = true;
   selected = (selected + change + pack.fleet.length) % pack.fleet.length;
   models = pack.fleet.slice(selected).concat(pack.fleet.slice(0, selected));
-  race = createRace(pack.course, single ? 1 : models.length, models);
+  race = createRace(pack.course, single ? 1 : models.length, models, single ? 1 : chosenLaps);
   race.session.assist = assist;
   const count = 'CAR  0' + (selected + 1) + ' / 0' + models.length;
   el('counter').textContent = hasRecording() ? count + '   •   ONBOARD' : count;
@@ -161,7 +190,7 @@ async function load(files) {
 function start(single) {
   solo = single;
   selectCar(0, single);
-  el('sessionType').textContent = single ? 'GT3 / SOLO' : 'GT3 / SPRINT';
+  el('sessionType').textContent = single ? 'GT3 / SOLO' : 'GT3 / ' + race.session.totalLaps + ' LAP';
   el('garage').hidden = el('overlay').hidden = true;
   el('hud').hidden = false;
   countdown = 3;
@@ -178,9 +207,11 @@ function pause(finish = false) {
   input.reset();
   el('overlay').hidden = false;
   el('resume').hidden = finish;
+  el('raceResults').hidden = !finish;
+  if (finish) resultTables();
   const result = solo ? 'จบรอบทดสอบ' : 'อันดับ ' + race.session.position + ' / ' + models.length;
   el('result').textContent = finish ? result : 'หยุดชั่วคราว';
-  el('summary').textContent = finish ? 'เวลารวม  ' + fmt(race.player.finish) :
+  el('summary').textContent = finish ? 'เวลารวม  ' + fmt(race.player.finish) + '  •  รอบดีที่สุด  ' + lapStr(race.player.timing.best) :
     'ใช้ลูกศรหรือ WASD ขับรถ • C เปลี่ยนกล้อง • R คืนรถ • H เปิดหรือปิดตัวช่วย';
 }
 function resume() {
@@ -198,7 +229,16 @@ function hud() {
   el('rpm').textContent = Math.round(s.rpm / 10) * 10 + ' RPM';
   el('speedo').classList.toggle('shift', s.rpm >= race.physics.car.shiftUpRPM * .965);
   el('rev').style.transform = 'scaleX(' + Math.min(1, s.rpm / race.physics.car.redlineRPM) + ')';
-  el('progress').value = Math.max(0, race.player.distance / pack.course.length);
+  const { timing } = race.player, { totalLaps, time } = race.session;
+  el('progress').value = Math.max(0, Math.min(1, race.player.distance / (pack.course.length * totalLaps)));
+  const lap = Math.min(totalLaps, timing.laps.length + 1);
+  const current = race.player.finish !== null ? timing.last : timing.lapStart === null ? null : time - timing.lapStart;
+  el('lapLine').textContent = 'รอบ ' + lap + ' / ' + totalLaps +
+    (race.player.finish !== null ? '  •  จบการแข่งขัน' : timing.lapStart === null ? '  •  รอผ่านสตาร์ต' : '  •  S' + Math.min(3, 1 + timing.sectors.length));
+  el('lapClock').textContent = lapStr(current);
+  el('bestLap').textContent = lapStr(timing.best);
+  el('lastLap').hidden = timing.last === null;
+  el('lastLap').textContent = timing.last === null ? '' : 'รอบก่อน ' + fmt(timing.last);
   el('rank').textContent = solo ? 'SOLO' : 'P' + race.session.position + ' / ' + models.length;
   el('clock').textContent = fmt(race.session.time);
   el('notice').textContent = countdown > 0 ? Math.ceil(countdown) : race.session.time < .85 ? 'GO' :
