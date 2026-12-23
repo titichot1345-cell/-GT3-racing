@@ -55,12 +55,12 @@ test('a race starts behind the stripe, resolves contact and recovers without giv
 
 test('a manual wall impact keeps the chassis inside the course and removes outward velocity', () => {
   const race = createRace(course, 1);
-  const p = course.at(race.player.distance, 5.5);
+  const p = course.at(race.player.distance, course.wallOffset - .5);
   const s = race.physics.state;
   race.session.assist = false;
   Object.assign(s, { x: p.x, z: p.z, vx: 7, vz: 0 });
   race.tick(gas);
-  assert.ok(race.player.offset < p.width - 1);
+  assert.ok(race.player.offset < course.wallOffset - 1);
   assert.equal(race.session.contacts, 1);
   assert.ok(s.vx < 0);
 });

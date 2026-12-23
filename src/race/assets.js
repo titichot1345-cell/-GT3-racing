@@ -1,27 +1,30 @@
+import { cartoonTrack } from './cartoon.js';
+import { buildBarriers } from './barriers.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createCourse, practiceCourse } from './course.js';
+import { createCourse, practiceCourse, racingLine } from './course.js';
 import { buildSurface, splitTrack } from './detail.js';
 import { createVehicle } from '../renderer/vehicle.js';
 
 function practiceTrack(course) {
   const group = new THREE.Group();
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800),
-    new THREE.MeshBasicMaterial({ color: 0x64985a }));
+    new THREE.MeshBasicMaterial({ color: 0x78c94a }));
   grass.rotation.x = -Math.PI / 2;
   grass.position.y = -.02;
   group.add(grass);
-  function strip(left, right, color, alternate) {
+  function strip(left, right, color, alternate, vertical = false) {
     const vertices = [], colors = [];
     for (let i = 0; i < course.points.length; i++) {
       const tint = new THREE.Color(alternate && i % 2 ? alternate : color);
       for (const k of [i, i + 1, i + 1, i, i + 1, i]) {
-        const side = [left, left, right, left, right, right][(vertices.length / 3) % 6];
+        const upper = [0, 0, 1, 0, 1, 1][(vertices.length / 3) % 6];
+        const side = upper && !vertical ? right : left;
         const [x, , z] = course.points[k % course.points.length];
         const [px, , pz] = course.points[(k + course.points.length - 1) % course.points.length];
         const [nx, , nz] = course.points[(k + 1) % course.points.length];
         const a = Math.atan2(nx - px, pz - nz);
-        vertices.push(x + Math.cos(a) * side, 0, z + Math.sin(a) * side);
+        vertices.push(x + Math.cos(a) * side, vertical && upper ? right : 0, z + Math.sin(a) * side);
         colors.push(tint.r, tint.g, tint.b);
       }
     }
@@ -30,16 +33,13 @@ function practiceTrack(course) {
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     group.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   }
-  strip(-6, 6, 0x4b5056);
+  strip(-6, 6, 0x49546d);
   strip(-6.75, -6, 0xffffff, 0xe44433);
   strip(6, 6.75, 0xffffff, 0xe44433);
-  const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(.24, 1.3, .24),
-    new THREE.MeshStandardMaterial({ color: 0xffffff }), 160);
-  for (let i = 0; i < posts.count; i++) {
-    const p = course.at(course.length * Math.floor(i / 2) / 80, i % 2 ? -8 : 8);
-    posts.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, .65, p.z));
+  for (const side of [-1, 1]) {
+    strip(side * course.wallOffset, 1, 0x1977bb, 0xfff5d3, true);
+    strip(side * course.wallOffset, side * course.wallOffset + side * .25, 0x172b46);
   }
-  group.add(posts);
   return group;
 }
 
@@ -55,6 +55,7 @@ export function practicePack() {
   const track = practiceTrack(course);
   for (let i = 1; i <= 3; i++) track.children[i].userData.surface = i === 1 ? 'road' : 'kerb';
   const sample = buildSurface(track);
+  course.ground = (x, z, y) => y ?? sample(x, z) ?? 'grass';
   return { title: 'Club Circuit', course, track, fleet, surface: (x, z) => sample(x, z) || 'grass' };
 }
 
@@ -95,8 +96,10 @@ export function prepareTrack(track) {
     const batches = new Map();
     const mat = new THREE.Matrix4();
     for (let i = 0; i < a.count; i += 4) {
-      mat.makeScale(a.getX(i + 1) - a.getX(i), a.getY(i + 2) - a.getY(i), 1);
-      mat.setPosition((a.getX(i) + a.getX(i + 1)) / 2, (a.getY(i) + a.getY(i + 2)) / 2, a.getZ(i));
+      const height = a.getY(i + 2) - a.getY(i);
+      const scale = o.userData.tree ? Math.min(.8, 22 / height) : 1;
+      mat.makeScale((a.getX(i + 1) - a.getX(i)) * scale, height * scale, 1);
+      mat.setPosition((a.getX(i) + a.getX(i + 1)) / 2, a.getY(i) + height * scale / 2, a.getZ(i));
       const id = Math.floor(mat.elements[12] / 360) * 65536 + Math.floor(mat.elements[14] / 360);
       if (!batches.has(id)) batches.set(id, []);
       batches.get(id).push(mat.clone());
@@ -139,8 +142,11 @@ export async function localPack(files) {
     else throw new Error('รูปแบบไฟล์ไม่ตรงกับชุดสนามและรถ GT3');
   }
   if (!track || !fleet.length) throw new Error('เลือกทั้งสนามและรถ');
-  const course = createCourse(track.userData.route);
   const surface = buildSurface(track);
+  const course = createCourse(racingLine(track.userData.name, track.userData.route, surface));
+  course.resolveWall = buildBarriers(track);
+  course.ground = surface;
+  cartoonTrack(track);
   prepareTrack(track);
   splitTrack(track);
   return { course, track, fleet, surface, title: track.userData.name };

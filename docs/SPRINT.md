@@ -24,6 +24,10 @@ Use self-contained glTF 2.0 binary files with metres, Y up and the nose toward n
 
 ## Scope and verification
 
-The course projects each fixed step onto nearby segments and unwraps distance at the timing line. Height and bank orient the car visually. Longitudinal physics are planar. Rivals use per-car corner speed, power and traction estimates with passing offsets. Wall and vehicle contacts use a simplified corridor and vehicle footprint. There is no detailed scenery collision, body damage or validation against measured engine maps.
+The course projects each fixed step onto nearby segments and unwraps distance at the timing line. Height and bank orient the car visually. Longitudinal physics are planar. Rivals use per-car corner speed, power and traction estimates with passing offsets. The Club circuit has a grass verge between the six-metre road half-width and the rail at 13 metres. On imports with supported wall materials, the player's nose, centre and tail collide against nearby guardrails, fences and pit dividers from either side. Imported packs without recognised barriers retain the road-width fallback. The player slows on grass and gravel. The visual height follows surface triangles where available. Rivals stay on their planned lanes and vehicle contacts use simplified footprints.
+
+The original Spa-1992-Mobile route crossed into the parallel pit lane. Cars and the minimap now use the main straight at that junction. The pit buildings and lane remain visible. There are no scheduled stops or pit services. Select **คืนรถ** to recover on the racing surface. Local track textures use a limited colour palette, with illustrated tree cards and banded clouds. Vehicle paint, decals and recordings are unchanged.
+
+Collision detection is approximate. Gaps in imported geometry can allow a car through. There is no detailed scenery collision, body damage or validation against measured engine maps.
 
 Run `npm test` for route validation, projection, banking, contacts, recovery, standings and a complete assisted lap, alongside the lab regressions. Run `npm run test:browser` for the local WebGL lab and the practice race, including the touch UI. The suite needs no private assets. Keep physical-device profiling separate from emulated viewport checks.

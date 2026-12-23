@@ -84,8 +84,36 @@ export function createCourse(points) {
 }
 
 export function practiceCourse() {
-  return createCourse(Array.from({ length: 320 }, (_, i) => {
+  const course = createCourse(Array.from({ length: 320 }, (_, i) => {
     const t = i * 2 * Math.PI / 320;
     return [-145 * Math.cos(t) + 32 * Math.cos(2 * t), 0, -228 * Math.sin(t), 6, 0];
   }));
+  course.wallOffset = 13;
+  return course;
+}
+
+// The 1992 mobile pack switches to the parallel pit road on the descent.
+// Use the centre of the racing asphalt between the two railings. Interpolate
+// in world Z to preserve the slope as the lanes diverge and rejoin.
+export function racingLine(name, points, ground) {
+  if (name !== 'Spa-1992-Mobile' || points.length < 231 ||
+      !(Math.abs(points[141]?.[0] - 830.1) < .1 && Math.abs(points[215]?.[2] + 399.79) < .1)) return points;
+  const keys = [[131,points[131][0]], [137,837.7], [143,843.2], [149,847.55],
+    [155,850.5], [170,856.9], [191,865.95], [206,872.4], [215,875.9],
+    [221,878.6], [225,881.65], [229,points[229][0]]];
+  const path = points.slice();
+  for (let k = 1; k < keys.length; k++) {
+    const [a, x0] = keys[k - 1], [b, x1] = keys[k];
+    const span = points[b][2] - points[a][2];
+    const slope = (i, j) => (j[1] - i[1]) / (points[j[0]][2] - points[i[0]][2]);
+    const left = span * slope(keys[k - 2] ?? [130,points[130][0]], keys[k]);
+    const right = span * slope(keys[k - 1], keys[k + 1] ?? [230,points[230][0]]);
+    for (let i = a; i < b; i++) {
+      const [,y,z] = points[i], t = (z - points[a][2]) / span;
+      const x = x0 + (x1 - x0) * t*t*(3 - 2*t) + t*(1-t)*(left*(1-t) - right*t);
+      const bank = (ground(x - 1,z,y) - ground(x + 1,z,y)) / 2;
+      path[i] = [x, ground(x,z,y), z, 5, clamp(bank, -.15, .15)];
+    }
+  }
+  return path;
 }

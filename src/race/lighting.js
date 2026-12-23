@@ -4,7 +4,7 @@ import * as THREE from 'three';
 export const lighting = Object.freeze({
   day: {
     direction: [-.74, 1.09, -.97], sun: 0xfff0d6, power: 2.36, fill: 0xd3e7ff,
-    zenith: 0x2166ad, horizon: 0xc3ddee, cloud: 0xffffff, haze: 0xc1d4df,
+    zenith: 0x0582ed, horizon: 0x9eeaff, cloud: 0xffffff, haze: 0xaddef4,
     ground: 0xf3f6ff, coverage: .49, shadow: .47, density: 1.78
   },
   sunset: {
@@ -74,8 +74,8 @@ export function panorama(preset, width = 1024) {
       const u = 2.2 * x / (y + .095), v = 3 * z / (y + .095);
       const field = .49 * noise(u, v) + .27 * noise(2 * u, 2 * v) +
         .15 * noise(4 * u, 4 * v) + .065 * noise(8 * u, 8 * v) + .025 * noise(16 * u, 16 * v);
-      const amount = unit((field - preset.coverage) * 4.8) * unit(y * 7);
-      const shade = .77 + .23 * noise(u + .2, v + .25);
+      const amount = unit((field - preset.coverage) * 65) * unit(y * 11);
+      const shade = field > preset.coverage + .065 ? 1 : .89;
       const ridge = unit((tree[i] - y) * 38) * .25;
       for (let k = 0; k < 3; k++) {
         let c = sky[k] * (1 - amount) + cloud[k] * shade * amount;
