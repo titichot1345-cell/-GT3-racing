@@ -3,7 +3,7 @@ import { STEP } from '../physics/engine.js';
 import { createRace } from './race.js';
 import { lapCount } from './timing.js';
 import { localPack, practicePack } from './assets.js';
-import { createView } from './view.js';
+import { createView, cameraModes } from './view.js';
 import { soundFrame, profile } from '../audio/telemetry.js';
 import { onboardPreview, previewLength } from '../audio/onboard.js';
 import { createSound } from '../audio/output.js';
@@ -20,7 +20,8 @@ function fmt(seconds) {
 }
 const titles = { 'Porsche-2024': 'Porsche 992 GT3 R • 2024', 'AMG-GT3': 'Mercedes-AMG GT3',
   'Porsche-992': 'Porsche 992 GT3 R', 'Formula-2020': 'Mercedes F1 • 2020' };
-let pack, models, race, view, paintMap, selected = 0, assist = true, far = false;
+let pack, models, race, view, paintMap, selected = 0, assist = true, cameraMode = 0, sourceFiles, currentCircuit = 'club';
+let cameraNoticeUntil=0;
 let mode = 'loading', countdown = 0, last = 0, accumulator = 0;
 
 const sound = createSound(text => { el('audioStatus').textContent = text; });
@@ -31,6 +32,7 @@ if (window.GT3_ONBOARD) {
 }
 const monitor = createMonitor(matchMedia('(pointer: coarse)').matches);
 const options = settings(changed => {
+  race?.physics.configure({abs:options.abs,tc:options.tc});
   if (view && changed) {
     view.configure(monitor.configure(options.quality), options.light);
     dirty = true;
@@ -145,6 +147,7 @@ function selectCar(change, single = false) {
   models = pack.fleet.slice(selected).concat(pack.fleet.slice(0, selected));
   race = createRace(pack.course, single ? 1 : models.length, models, single ? 1 : chosenLaps);
   race.session.assist = assist;
+  race.physics.configure({abs:options.abs,tc:options.tc});
   const count = 'CAR  0' + (selected + 1) + ' / 0' + models.length;
   el('counter').textContent = hasRecording() ? count + '   •   ONBOARD' : count;
   el('model').textContent = titles[models[0].title] ?? models[0].title;
@@ -161,25 +164,37 @@ function garage() {
   el('garage').hidden = false;
   selectCar(0);
 }
-async function load(files) {
+async function load(files, circuit = files ? 'imported' : 'club') {
+  if(mode==='loading'&&pack) return;
+  const priorMode=mode;
+  mode='loading';
+  el('garage').hidden=true;
   stopPreview();
   const began = performance.now();
   el('loading').hidden = false;
   try {
-    const next = files ? await localPack(files) : practicePack();
+    const next = files ? await localPack(files,circuit) : practicePack(circuit);
     view?.dispose();
     pack = next;
+    sourceFiles=files;
+    currentCircuit=circuit;
+    el('trackChoice').querySelector('[value="imported"]').hidden=!files;
+    el('trackChoice').value=circuit;
+    el('trackChoice').querySelector('[value="imported"]').textContent='Spa / สนามจากไฟล์';
     view = createView(el('world'), pack);
     view.configure(monitor.configure(options.quality, performance.now() - began), options.light);
     paintMap = minimap(pack.course);
     selected = 0;
     el('name').textContent = pack.title === 'Spa-1992-Mobile' ? 'Spa-Francorchamps' : pack.title;
     el('details').textContent = (pack.title === 'Spa-1992-Mobile' ? '1992  •  ' : '') +
-      (pack.course.length / 1000).toFixed(2) + ' กม.  /  ' + pack.fleet.length + ' คัน';
+      (pack.course.length / 1000).toFixed(circuit==='albert'?3:2) + ' กม.  /  ' + (circuit==='albert'?'14 โค้ง  /  ':'') + pack.fleet.length + ' คัน';
     el('prev').hidden = el('next').hidden = pack.fleet.length < 2;
     garage();
   } catch (error) {
     if (view) {
+      mode=priorMode;
+      el('garage').hidden=false;
+      el('trackChoice').value=currentCircuit;
       el('loading').hidden = true;
       el('details').textContent = 'เปิดไฟล์ไม่ได้ • ' + error.message;
     } else {
@@ -188,6 +203,7 @@ async function load(files) {
   }
 }
 function start(single) {
+  view.resetCamera();
   solo = single;
   selectCar(0, single);
   el('sessionType').textContent = single ? 'GT3 / SOLO' : 'GT3 / ' + race.session.totalLaps + ' LAP';
@@ -197,7 +213,7 @@ function start(single) {
   accumulator = 0;
   last = performance.now();
   mode = 'driving';
-  sound.update(soundFrame(race, pack, models, options.mix, far));
+  sound.update(soundFrame(race, pack, models, options.mix, cameraMode===1||cameraMode===4));
   sound.start(true);
 }
 function pause(finish = false) {
@@ -218,7 +234,7 @@ function resume() {
   if (mode !== 'paused') return;
   last = performance.now();
   mode = 'driving';
-  sound.update(soundFrame(race, pack, models, options.mix, far));
+  sound.update(soundFrame(race, pack, models, options.mix, cameraMode===1||cameraMode===4));
   sound.start();
   el('overlay').hidden = true;
 }
@@ -227,6 +243,10 @@ function hud() {
   el('speed').textContent = Math.round(s.speed * 3.6);
   el('gear').textContent = s.gear;
   el('rpm').textContent = Math.round(s.rpm / 10) * 10 + ' RPM';
+  const kinds=new Set(s.wheels.map(w=>w.surfaceKind));
+  const labels={road:'แอสฟัลต์',kerb:'เคิร์บ',grass:'หญ้า',gravel:'กรวด'};
+  el('gripStatus').textContent=[...kinds].map(k=>labels[k]??k).join(' / ')+
+    (s.aids.tcCut>.07?' • TC':'')+(s.aids.absCut>.07?' • ABS':'');
   el('speedo').classList.toggle('shift', s.rpm >= race.physics.car.shiftUpRPM * .965);
   el('rev').style.transform = 'scaleX(' + Math.min(1, s.rpm / race.physics.car.redlineRPM) + ')';
   const { timing } = race.player, { totalLaps, time } = race.session;
@@ -241,6 +261,7 @@ function hud() {
   el('lastLap').textContent = timing.last === null ? '' : 'รอบก่อน ' + fmt(timing.last);
   el('rank').textContent = solo ? 'SOLO' : 'P' + race.session.position + ' / ' + models.length;
   el('clock').textContent = fmt(race.session.time);
+  el('cameraMode').hidden=performance.now()>cameraNoticeUntil;
   el('notice').textContent = countdown > 0 ? Math.ceil(countdown) : race.session.time < .85 ? 'GO' :
     race.session.flash ? 'ชน' : s.longitudinalSpeed < -2 ? 'กดคืนรถ' : '';
   paintMap();
@@ -250,7 +271,7 @@ function frame(now) {
   const dt = Math.min(.16, elapsed);
   last = now;
   if (mode === 'garage' && dirty) {
-    view.draw(race, models, true, far);
+    view.draw(race, models, true, cameraMode);
     dirty = false;
   }
   if (mode === 'driving') {
@@ -263,10 +284,10 @@ function frame(now) {
         accumulator -= STEP;
       }
     }
-    sound.update(soundFrame(race, pack, models, options.mix, far));
+    sound.update(soundFrame(race, pack, models, options.mix, cameraMode===1||cameraMode===4));
     const sample = monitor.sample(elapsed, options.quality === 'auto');
     if (sample?.resize) view.rescale(sample.scale);
-    const info = view.draw(race, models, false, far);
+    const info = view.draw(race, models, false, cameraMode);
     if (sample) {
       if (options.stats) {
         const heap = performance.memory?.usedJSHeapSize;
@@ -300,9 +321,10 @@ el('onboard').onchange = async e => {
 if (sound.hasBank()) el('bankStatus').textContent = 'Flat-6 • ใช้เสียงบันทึกจริง';
 el('files').onchange = async e => {
   const files = [...e.target.files];
-  if (files.length) await load(files);
+  if (files.length) await load(files,'imported');
   e.target.value = '';
 };
+el('trackChoice').onchange=()=>load(sourceFiles,el('trackChoice').value);
 el('specs').onclick = () => showSpecs(race.physics.car, el('model').textContent);
 el('next').onclick = () => selectCar(1);
 el('prev').onclick = () => selectCar(-1);
@@ -315,8 +337,14 @@ el('solo').onclick = () => {
 el('pause').onclick = () => pause();
 el('resume').onclick = resume;
 el('exit').onclick = garage;
-el('view').onclick = () => { far = !far; };
-el('recover').onclick = () => race.recover();
+el('view').onclick = () => {
+  cameraMode=(cameraMode+1)%cameraModes.length;
+  view.resetCamera();
+  el('cameraMode').textContent=cameraModes[cameraMode].label;
+  el('cameraMode').hidden=false;
+  cameraNoticeUntil=performance.now()+1800;
+};
+el('recover').onclick = () => { race.recover(); view.resetCamera(); };
 el('assist').onclick = () => {
   race.session.assist = assist = !assist;
   race.player.lane = race.player.offset;
@@ -342,7 +370,7 @@ if (embedded) {
       return bytes.buffer;
     }
   }));
-  load(files);
+  load(files,'albert');
   embedded = null;
   delete window.GT3_MODELS;
 } else load();

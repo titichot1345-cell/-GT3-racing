@@ -1,6 +1,10 @@
 # GT3 Racing
 A new, original web-native GT3-inspired racing simulator. Three.js r180 / WebGL 2 handles rendering; JavaScript implements the simulation independently. No legacy game code or proprietary game engine.
 
+## Phase 10 — Albert Park and race dynamics
+
+Choose **สนาม** in the garage for the new Melbourne circuit, Club Circuit or an imported track. Albert Park follows the modern mapped centerline at 5.278 km and uses independently generated cartoon park scenery. Five camera views are available via **กล้อง** or C. Track grade, individual tyre contact surfaces, steering geometry and suspension motion now affect the race solver. See [circuit data, model assumptions and tests](docs/ALBERT-PARK.md).
+
 ## Phase 9 — Race distance and session timing
 
 Choose **จำนวนรอบ** in the garage for a one-, three- or five-lap race. Solo testing remains one timed lap. The race clock starts at green, and the individual lap clock starts at the timing stripe. Each lap contains three equal-distance sectors. The HUD shows the current lap and personal best for this session. The finish screen shows the standings at the player's finish, completion status, and the player's lap and sector times. Results are held in the current session. Retry resets race timing without changing the selected race length.

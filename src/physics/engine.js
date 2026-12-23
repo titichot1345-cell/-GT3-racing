@@ -58,11 +58,11 @@ export function createPhysics(car = CAR) {
       brakeRequest: 0, brakeForce: 0, driveForce: 0, rollingResistance: 0,
       netForceX: 0, netForceZ: 0, tireForceForward: 0, tireForceRight: 0,
       yawMoment: 0, stopCorrection: false, distance: 0, steps: 0, nextShiftStep: 0,
-      setup, powertrain: createPowertrain(car), aids: createAssists(), suspension: createSuspension(),
+      setup, road: null, powertrain: createPowertrain(car), aids: createAssists(), suspension: createSuspension(),
       wheels: layout.map(w => ({ ...w, ...createCorner(w.front, preload(w), chassis),
         // Balance the front/rear linear yaw moments for equal small slip angles.
         corneringStiffness: (car.corneringStiffness ?? TYRE.corneringStiffness) * 2 * staticAxleShare(w),
-        omega: 0, angle: 0, steerAngle: 0, slipRatio: 0, slipAngle: 0, fx: 0, fy: 0,
+        roadGrip: 1, roadRolling: 1, surfaceKind: 'road', omega: 0, angle: 0, steerAngle: 0, slipRatio: 0, slipAngle: 0, fx: 0, fy: 0,
         gripLimit: car.grip * surfaceFactor(setup.surface, w) * preload(w), utilization: 0, longitudinalSpeed: 0,
         absIntegral: 0, absCut: 0, brakeTorqueCommand: 0,
         lateralSpeed: 0, driveTorque: 0, brakeTorqueRequested: 0, brakeTorqueApplied: 0 })) };
@@ -85,16 +85,20 @@ export function createPhysics(car = CAR) {
     const steerTarget = steer * steeringLock;
     state.steerAngle += clamp(steerTarget - state.steerAngle, -car.steeringRate * DT, car.steeringRate * DT);
     state.drag = car.dragArea * pressure;
-    state.rollingResistance = car.rollingCoefficient * car.mass * car.gravity * Math.min(1, speed / .5);
+    const rollingScale = state.wheels.reduce((sum,w)=>sum+w.roadRolling,0)/4;
+    state.rollingResistance = car.rollingCoefficient * car.mass * car.gravity * Math.min(1, speed / .5) * rollingScale;
     state.brakeRequest = brake * car.maxBrakeForce;
     let sumForward = 0, sumRight = 0, yawMoment = 0;
     let driveForce = 0, brakeForce = 0;
     for (const w of state.wheels) {
       if (w.padTime > 0) advancePad(w, DT);
     }
-    solveLoads(state.suspension, state.wheels, car.mass * car.gravity + state.downforce);
+    const groundNormal=state.road ? 1/Math.hypot(1,state.road.gx,state.road.gz) : 1;
+    solveLoads(state.suspension, state.wheels, car.mass * car.gravity * groundNormal + state.downforce);
     for (const w of state.wheels) {
-      w.steerAngle = w.front ? state.steerAngle : 0;
+      // Ackermann geometry gives the inside front wheel a tighter angle.
+      const turn=Math.tan(state.steerAngle);
+      w.steerAngle = w.front ? (state.road ? Math.atan2(turn,1-w.lateral*turn/car.wheelbase) : state.steerAngle) : 0;
       const c = Math.cos(w.steerAngle), t = Math.sin(w.steerAngle);
       const pointU = u - state.yawRate * w.lateral;
       const pointV = v + state.yawRate * w.longitudinal;
@@ -102,7 +106,7 @@ export function createPhysics(car = CAR) {
       w.lateralSpeed = -t * pointU + c * pointV;
       Object.assign(w, contactPatch({ longitudinalSpeed: w.longitudinalSpeed, lateralSpeed: w.lateralSpeed,
         omega: w.omega, radius: car.wheelRadius, normalLoad: w.normalLoad,
-        grip: car.grip * surfaceFactor(state.setup.surface, w),
+        grip: car.grip * surfaceFactor(state.setup.surface, w) * w.roadGrip,
         corneringStiffness: w.corneringStiffness * stiffnessScale }));
       w.brakeTorqueRequested = state.brakeRequest * car.wheelRadius *
         (w.front ? car.brakeFrontFraction : 1 - car.brakeFrontFraction) / 2;
@@ -130,8 +134,10 @@ export function createPhysics(car = CAR) {
     advanceBody(state.suspension, state.wheels, sumForward - rolling * u, sumRight - rolling * v,
       state.downforce, car.aeroFrontFraction, DT, chassis);
     const resistance = state.drag + state.rollingResistance;
-    const fx = sin * sumForward + cos * sumRight - (speed > 0 ? resistance * state.vx / speed : 0);
-    const fz = -cos * sumForward + sin * sumRight - (speed > 0 ? resistance * state.vz / speed : 0);
+    const fx = sin * sumForward + cos * sumRight - (speed > 0 ? resistance * state.vx / speed : 0) -
+      (state.road ? car.mass*car.gravity*state.road.gx*groundNormal**2 : 0);
+    const fz = -cos * sumForward + sin * sumRight - (speed > 0 ? resistance * state.vz / speed : 0) -
+      (state.road ? car.mass*car.gravity*state.road.gz*groundNormal**2 : 0);
     const beforeX = state.vx, beforeZ = state.vz;
     state.vx += fx / car.mass * DT;
     state.vz += fz / car.mass * DT;
@@ -179,6 +185,17 @@ export function createPhysics(car = CAR) {
       if (!wheel || wheel.padTime > 0) return false;
       wheel.padTime = SUSPENSION.padDuration;
       return true;
+    },
+    setRoad(contact) {
+      state.road = {gx:clamp(contact.gx,-.35,.35),gz:clamp(contact.gz,-.35,.35)};
+      state.wheels.forEach((w,i)=>{
+        const s=contact.wheels[i], old=w.roadHeight;
+        w.roadHeight += (clamp(s.height,-.09,.09)-old)*.32;
+        w.roadSpeed=clamp((w.roadHeight-old)/STEP,-.65,.65);
+        w.roadGrip=clamp(s.grip,.2,1.1);
+        w.roadRolling=clamp(s.rolling,1,10);
+        w.surfaceKind=s.kind;
+      });
     },
     configure(options) {
       const { abs, tc, surface } = options ?? {};
