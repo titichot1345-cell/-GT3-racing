@@ -27,7 +27,8 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : 
 function initialState() {
   return { x: 0, z: 0, vx: 0, vz: 0, heading: 0, speed: 0,
     gear: 1, rpm: CAR.idleRPM, steerAngle: 0, accel: 0, lateralAccel: 0,
-    drag: 0, downforce: 0, driveForce: 0, brakeForce: 0, distance: 0, steps: 0 };
+    drag: 0, downforce: 0, driveForce: 0, brakeRequest: 0, brakeForce: 0,
+    rollingResistance: 0, distance: 0, steps: 0 };
 }
 function wheelRPM(speed, gear) {
   return speed / CAR.wheelRadius * 60 / (2 * Math.PI) * CAR.ratios[gear - 1] * CAR.finalDrive;
@@ -69,9 +70,17 @@ export function createPhysics() {
     const requestedDrive = brake > 0 ? 0 : throttle * limiter * torque(state.rpm) *
       CAR.ratios[state.gear - 1] * CAR.finalDrive * CAR.efficiency / CAR.wheelRadius;
     state.driveForce = Math.min(requestedDrive, longitudinalCapacity, CAR.grip * normalForce * CAR.rearLoadFraction);
-    state.brakeForce = Math.min(brake * CAR.maxBrakeForce, longitudinalCapacity);
-    const rolling = CAR.rollingCoefficient * CAR.mass * CAR.gravity;
-    const force = state.driveForce - state.brakeForce - state.drag - rolling;
+    state.brakeRequest = brake * CAR.maxBrakeForce;
+    // A forward-only model must not apply more opposing force than the
+    // available forward momentum plus the drive impulse. Report applied force
+    // rather than pedal demand at zero speed or during the final stopping step.
+    const availableForce = CAR.mass * v / STEP + state.driveForce;
+    state.drag = Math.min(state.drag, availableForce);
+    state.rollingResistance = Math.min(CAR.rollingCoefficient * CAR.mass * CAR.gravity,
+      Math.max(0, availableForce - state.drag));
+    state.brakeForce = Math.min(state.brakeRequest, longitudinalCapacity,
+      Math.max(0, availableForce - state.drag - state.rollingResistance));
+    const force = state.driveForce - state.brakeForce - state.drag - state.rollingResistance;
     const nextSpeed = Math.max(0, v + force / CAR.mass * STEP);
     const averageSpeed = (v + nextSpeed) / 2;
     const curvature = v > 0.01
@@ -95,9 +104,10 @@ export function createPhysics() {
     reset() { Object.assign(state, initialState()); accumulator = 0; },
     advance(seconds, input = {}) {
       // Bound catch-up after tab suspension; fixed-step physics does not depend on rendering FPS.
+      const controls = input !== null && typeof input === "object" ? input : {};
       accumulator += clamp(seconds, 0, 0.25);
       while (accumulator + 1e-10 >= STEP) {
-        tick(input);
+        tick(controls);
         accumulator = Math.max(0, accumulator - STEP);
       }
     }

@@ -75,3 +75,71 @@ test('reset clears state and accumulated time', () => {
   engine.advance(STEP / 2);
   assert.equal(engine.state.steps, 0);
 });
+
+test('null and non-object inputs are treated as neutral', () => {
+  for (const invalid of [null, 42, 'throttle', true, undefined]) {
+    const engine = createPhysics();
+    engine.advance(STEP, invalid);
+    assert.equal(engine.state.speed, 0);
+    assert.equal(engine.state.steps, 1);
+  }
+});
+test('brake demand is distinct from applied force at rest and during stop', () => {
+  const engine = createPhysics();
+  engine.advance(STEP, { brake: 1 });
+  assert.equal(engine.state.brakeRequest, CAR.maxBrakeForce);
+  assert.equal(engine.state.brakeForce, 0);
+  assert.equal(engine.state.rollingResistance, 0);
+  assert.equal(engine.state.accel, 0);
+  run(engine, 2, { throttle: 1 });
+  let ticks = 0;
+  while (engine.state.speed > 0 && ticks++ < 1200) {
+    engine.advance(STEP, { brake: 1 });
+    const s = engine.state;
+    assert.ok(s.brakeForce <= s.brakeRequest);
+    assert.ok(Math.abs(s.accel * CAR.mass - (s.driveForce - s.brakeForce - s.drag - s.rollingResistance)) < 1e-6);
+  }
+  assert.equal(engine.state.speed, 0);
+  engine.advance(STEP, { brake: 1 });
+  assert.equal(engine.state.brakeForce, 0);
+});
+test('randomized 10-minute fixed-step stress checks', () => {
+  let seed = 20261223;
+  const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 | 0) >>> 0) / 4294967296;
+  const p = createPhysics();
+  let input = {};
+  for (let i = 0; i < 72000; i++) {
+    if (i % 60 === 0) input = { throttle: rand(), brake: rand() < .3 ? rand() : 0, steer: rand() * 2 - 1 };
+    p.advance(STEP, input);
+    const s = p.state;
+    assert.ok(Object.values(s).every(Number.isFinite));
+    assert.ok(s.speed >= 0 && s.gear >= 1 && s.gear <= 6 && s.rpm >= CAR.idleRPM && s.rpm <= CAR.redlineRPM);
+    assert.ok(Math.abs(s.heading) <= Math.PI && Math.abs(s.steerAngle) <= CAR.maxSteer + 1e-9);
+    assert.ok(Math.abs(Math.hypot(s.vx, s.vz) - s.speed) < 1e-8);
+    assert.ok(Math.hypot(s.driveForce - s.brakeForce, s.lateralAccel * CAR.mass)
+      <= CAR.grip * (CAR.mass * CAR.gravity + s.downforce) + 1e-7);
+    assert.ok(Math.abs(s.accel * CAR.mass - (s.driveForce - s.brakeForce - s.drag - s.rollingResistance)) < 1e-6);
+  }
+  assert.equal(p.state.steps, 72000);
+});
+test('mixed control timeline matches at 30/60/120 FPS', () => {
+  const stages = [{ throttle: 1 }, { throttle: .4, steer: 1 },
+    { brake: .8, steer: -.4 }, {}, { throttle: 1, steer: -.8 }];
+  const states = [30, 60, 120].map(hz => {
+    const p = createPhysics();
+    for (const input of stages) run(p, 5, input, hz);
+    assert.equal(p.state.steps, 3000);
+    return { ...p.state };
+  });
+  assert.deepEqual(states[0], states[1]);
+  assert.deepEqual(states[1], states[2]);
+});
+test('sustained full throttle and steering stay finite for 120 seconds', () => {
+  const p = createPhysics();
+  for (let i = 0; i < 14400; i++) {
+    p.advance(STEP, { throttle: 1, steer: i >= 7200 ? 1 : 0 });
+    assert.ok(Object.values(p.state).every(Number.isFinite));
+    assert.ok(p.state.speed >= 0 && p.state.rpm <= CAR.redlineRPM);
+  }
+  assert.equal(p.state.steps, 14400);
+});

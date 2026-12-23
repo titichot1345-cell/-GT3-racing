@@ -4,9 +4,17 @@ export function createControls(root, onReset) {
   const keyMap = { ArrowUp: 'throttle', KeyW: 'throttle', ArrowDown: 'brake',
     KeyS: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
   const clear = () => { keys.clear(); pointers.clear(); };
+  const reset = () => { clear(); onReset(); };
   window.addEventListener('keydown', event => {
-    if (keyMap[event.code]) { event.preventDefault(); keys.add(event.code); }
-    if (event.code === 'KeyR' && !event.repeat) onReset();
+    if (keyMap[event.code]) {
+      event.preventDefault();
+      // Ignore auto-repeat: after reset or focus loss a fresh press is required.
+      if (!event.repeat) keys.add(event.code);
+    }
+    if (event.code === 'KeyR') {
+      event.preventDefault();
+      if (!event.repeat) reset();
+    }
   });
   window.addEventListener('keyup', event => keys.delete(event.code));
   window.addEventListener('blur', clear);
@@ -22,7 +30,7 @@ export function createControls(root, onReset) {
       button.addEventListener(name, event => pointers.delete(event.pointerId));
     }
   }
-  root.querySelector('[data-reset]').addEventListener('click', () => { clear(); onReset(); });
+  root.querySelector('[data-reset]').addEventListener('click', reset);
   function active(action) {
     return [...keys].some(key => keyMap[key] === action) || [...pointers.values()].includes(action);
   }

@@ -19,9 +19,16 @@ All values are authored gameplay assumptions; no real car telemetry, homologatio
 
 Longitudinal acceleration combines approximate engine torque through gear ratios and final drive, rear-wheel traction limit, braking, rolling resistance and aerodynamic drag. Braking has priority over throttle and speed cannot go negative. Drag and downforce grow with speed squared. A single-track kinematic steering approximation caps lateral force against an approximate combined grip budget; increased lateral demand reduces longitudinal force capacity. The current steering approximation does not simulate actual tyre slip, oversteer, understeer or yaw dynamics.
 
+## Force telemetry contract
+- `brakeRequest`: pedal demand in newtons before available grip/momentum limits.
+- `brakeForce`: opposing force actually applied after grip and available forward momentum limits. At rest, a pressed brake may request force while applied braking is zero.
+- `rollingResistance` and `drag`: actual opposing forces, capped to avoid applying more than available forward momentum plus drive impulse. All force telemetry is in newtons.
+- `accel`: change of speed divided by the fixed step. Regression tests check consistency with the net force and mass, including the final stopping step.
+- Invalid, null or non-object controls use neutral input; invalid numeric values are sanitized, and normal inputs are clamped.
+
 ## Next engineering work
 - Validate with synthetic benchmarks and, if available, lawfully provided measured reference data.
 - Four-wheel tyre slip/load model, suspension geometry and weight transfer.
 - Engine/transmission inertia, clutch, differential, individual wheel torque, ABS and TC.
 - Surface variation, collisions and reverse, and a real closed test circuit.
-- Browser/device compatibility and performance tests. No measured real-car accuracy is claimed.
+- Real-device compatibility and performance tests. Headless desktop/mobile-emulated browser checks passed; no measured real-car accuracy is claimed.
