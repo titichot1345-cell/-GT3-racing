@@ -19,13 +19,38 @@ async function checkLayout(page) {
       return r.width >= 24 && r.height >= 24 && r.left >= panel.left && r.bottom <= panel.bottom &&
         document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === button;
     });
+    const settings = [...document.querySelectorAll('#setup button, [data-control="clutch"]')];
+    const usable = settings.length === 4 && settings.every(button => {
+      const r = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return !button.disabled && r.width >= 24 && r.height >= 24 && button.contains(hit);
+    });
     return { fits: fits && document.documentElement.scrollWidth <= innerWidth,
-      accessible, separated, speedWidth: speed.width };
+      accessible, usable, separated, speedWidth: speed.width };
   });
   assert.ok(result.fits, 'HUD, tyre panel and driving controls must fit the viewport');
   assert.ok(result.separated, 'HUD, tyre panel and driving controls must not overlap');
   assert.ok(result.accessible, 'all four bump controls must be usable');
+  assert.ok(result.usable, 'all setup buttons and clutch must be usable');
   return result.speedWidth;
+}
+
+async function checkSetup(page, touch) {
+  async function activate(key, name) {
+    if (touch) await page.locator('[data-setting="' + name + '"]').tap();
+    else await page.keyboard.press(key);
+  }
+  for (const on of ['false', 'true']) {
+    await activate('b', 'abs');
+    await activate('t', 'tc');
+    await page.waitForFunction(value => [...document.querySelectorAll('#setup [aria-pressed]')]
+      .every(button => button.getAttribute('aria-pressed') === value), on);
+  }
+  for (const profile of ['wet', 'split', 'dry', 'wet']) {
+    await activate('f', 'surface');
+    await page.waitForFunction(value => document.querySelector('[data-setting="surface"]').dataset.profile === value, profile);
+  }
+  await checkLayout(page);
 }
 
 async function checkPad(page, touch) {
@@ -134,6 +159,25 @@ try {
   }
   const desktop = await openLab({ viewport: { width: 960, height: 640 } });
   const d = desktop.page;
+  await checkSetup(d, false);
+  await d.keyboard.down('x');
+  await d.keyboard.down('w');
+  await d.waitForFunction(() => Number(document.querySelector('#rpm').textContent) > 4000);
+  assert.equal(await d.locator('#speed').textContent(), '0');
+  assert.equal(await d.locator('#engagement').textContent(), '0%');
+  await d.keyboard.up('x');
+  await d.waitForSelector('[data-setting="tc"].intervening');
+  await d.waitForFunction(() => Number(document.querySelector('#speed').textContent) > 35);
+  await d.keyboard.up('w');
+  await d.keyboard.down('s');
+  await d.waitForFunction(() => document.querySelector('[data-setting="abs"].intervening') &&
+    document.querySelector('[data-wheel].modulating'));
+  await d.keyboard.up('s');
+  await d.keyboard.press('r');
+  await d.waitForFunction(() => !document.querySelector('.intervening') && document.querySelector('#speed').textContent === '0');
+  assert.equal(await d.locator('[data-setting="surface"]').textContent(), 'Wet');
+  await d.keyboard.press('f');
+  await d.keyboard.press('f');
   await checkPad(d, false);
   assert.match(await d.locator('#camera').textContent(), /Right/);
   await d.keyboard.press('c');
@@ -159,7 +203,7 @@ try {
   assert.deepEqual(desktop.errors, []);
   assert.deepEqual(desktop.external, []);
   await desktop.context.close();
-  console.log('PASS desktop WebGL 2, bump pad, keyboard acceleration, braking and reset; no external requests');
+  console.log('PASS desktop WebGL 2, clutch, TC/ABS intervention, grip profiles, bump pad, steering and reset; no external requests');
 
   const mobile = await openLab({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   const m = mobile.page;
@@ -169,6 +213,16 @@ try {
   const cdp = await mobile.context.newCDPSession(m);
   const center = async locator => { const b = await locator.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
   const gas = await center(m.getByRole('button', { name: 'GAS' }));
+  await checkSetup(m, true);
+  const clutch = await center(m.getByRole('button', { name: 'CLUTCH' }));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...gas, id: 1 }, { ...clutch, id: 2 }] });
+  await m.waitForFunction(() => Number(document.querySelector('#rpm').textContent) > 3000);
+  assert.equal(await m.locator('#speed').textContent(), '0');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await m.getByRole('button', { name: 'RESET' }).tap();
+  await m.locator('[data-setting="surface"]').tap();
+  await m.locator('[data-setting="surface"]').tap();
+  await m.waitForFunction(() => document.querySelector('[data-setting="surface"]').dataset.profile === 'dry');
   const right = await center(m.getByRole('button', { name: 'Steer right' }));
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...gas, id: 1 }, { ...right, id: 2 }] });
   await m.waitForFunction(() => Number(document.querySelector('#speed').textContent) > 5);
@@ -181,7 +235,7 @@ try {
   assert.deepEqual(mobile.errors, []);
   assert.deepEqual(mobile.external, []);
   await mobile.context.close();
-  console.log('PASS mobile-emulated WebGL 2, bump pad, simultaneous touch and reset; no external requests');
+  console.log('PASS mobile-emulated WebGL 2, grip settings, clutch and gas, bump pad, simultaneous touch and reset; no external requests');
   const landscape = await openLab({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   assert.deepEqual(landscape.errors, []);
   assert.deepEqual(landscape.external, []);

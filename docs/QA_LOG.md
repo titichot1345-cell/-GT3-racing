@@ -77,3 +77,28 @@ Straight-line outputs were 3.475 s to the first tick crossing 100 km/h, then 2.0
 - Isolated WebGL changes at 480×320 affected 6,000 pixels for pitch, 6,196 for roll, 2,495 for heave and 293 for the front right pad. Each wheel rotation changed 102–267 pixels. Separate probes across 40 viewport sizes found no off-screen or overlapping HUD, panel or driving controls. Rechecked screenshots after moving the panel clear of the car at 480×421 and 320×480.
 - The independent PR #2 review script passed **6/6** groups including all 14 steering scenarios, automatic shifts, visible wheel spin and compact HUD checks.
 - Physical Android/iOS hardware and real-car data remain untested. See [model assumptions](SUSPENSION.md) for vertical force balance and prescribed hub motion. No CI, paid services or deployment enabled.
+
+## Phase 4 — Powertrain and driver aids — 2026-12-23 (Asia/Bangkok)
+
+Started from PR #3's merge commit `e766565428c894f923ad8ba10fab677ca7394a70`. The source tree matched the verified Phase 3 tree and the baseline passed 54/54 tests. Dependency pins, the suspension solver, the Phase 1 reference and the public 120 Hz clock remain unchanged.
+
+### Controlled comparisons
+
+From rest, hold full throttle until the first 120 Hz tick at or above 100 km/h. Peak rear slip is the largest positive sample on either driven wheel during the launch. For the braking pairs, clone the entire state from the TC-enabled run at that tick, change only ABS and apply full brakes to rest. Distance measures the path travelled. These figures describe the numerical model.
+
+| Grip | 0–100 with TC | 0–100 without TC | Peak rear slip with / without TC | Stop with ABS | Stop without ABS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dry | 3.650 s | 3.992 s | 18.3% / 71.0% | 28.42 m | 32.06 m |
+| Wet | 7.025 s | 7.950 s | 12.9% / 94.7% | 50.04 m | 58.44 m |
+
+On split grip the two front ABS cuts differed by up to 50.3 percentage points. The assisted stop took 38.79 m. Steering corrections may be necessary on split grip, particularly when driving without aids. This prototype has no yaw stability control.
+
+The first clutch implementation caused a 1.91 km/h speed increase after releasing the brake following a 60 km/h launch and 100 ticks of full braking. The automatic clutch now waits for a free crank to slow before re-engaging on lift-off. Dry and wet repeats at 60, 100, 200 and 260 km/h showed no increase above release speed over the next 100 ticks. The 60 km/h case has a regression test.
+
+### Local verification
+
+- Node 24.24.0, clean offline npm ci from a populated cache, JS syntax checks and local build passed. `npm test` passed **71/71**. Seventeen new cases cover clutch inputs, torque and inertia, differential transfer, shift engagement, tyre response, independent brake modulation, dry/wet comparisons, reset and deterministic mixed settings at 30/60/120 FPS. The input fixture now includes the clutch. Existing physics and handling assertions are unchanged.
+- The new stress case combined grip and aid switches, partial clutch, bumps and varying controls for 24,000 ticks. The previous 72,000-step random driving, 72,000-step suspension and 14,400-step sustained tests also passed.
+- `GT3_CHROMIUM_PATH=/tmp/chromium npm run test:browser` passed **4/4** in Chromium 158.0.8127.0 with software WebGL 2. The desktop case verified free revs, TC and ABS indicators, grip selection, steering and reset. Mobile emulation covered 390×844 simultaneous gas and clutch, setup changes and steering, 844×390 landscape and 480×320 with compact resizes. No failed or external requests or page errors.
+- The standalone PR #2 review script passed **6/6** groups including all 14 steering cases. A separate layout probe found no panel or driving control overlap or overflow at 40 viewport sizes.
+- Physical Android/iOS performance and measured car calibration remain unverified. No deployment, paid services or CI enabled. See [powertrain model and limitations](POWERTRAIN.md).

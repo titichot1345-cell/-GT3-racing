@@ -21,7 +21,16 @@ export function contactPatch({ longitudinalSpeed, lateralSpeed, omega, radius, n
   const demandX = TYRE.longitudinalStiffness * slipRatio;
   const demandY = -Math.max(0, finite(corneringStiffness)) * slipAngle;
   const demand = Math.hypot(demandX, demandY);
-  const scale = demand > 0 ? Math.min(1, limit / demand) : 1;
+  // A quadratic shoulder connects the linear range to peak grip. A locked
+  // or spinning tyre loses up to 20% of its peak with increasing wheel slip.
+  let scale = 1;
+  if (demand > .75 * limit) {
+    const x = limit > 0 ? demand / limit : Infinity;
+    const peak = x < 1.25 ? 1 - (1.25 - x) ** 2 : 1;
+    const excess = Math.max(0, Math.abs(slipRatio) - 1.25 * limit / TYRE.longitudinalStiffness);
+    const sliding = 1 - .2 * excess / (.16 + excess);
+    scale = peak * sliding * limit / demand;
+  }
   const fx = demandX * scale, fy = demandY * scale;
   return { slipRatio, slipAngle, fx, fy, gripLimit: limit,
     utilization: limit > 0 ? Math.min(1, Math.hypot(fx, fy) / limit) : 0 };

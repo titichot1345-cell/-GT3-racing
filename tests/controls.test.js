@@ -6,12 +6,12 @@ class Element extends EventTarget {
   constructor(action) { super(); this.dataset = { control: action }; }
   setPointerCapture() {}
 }
-const neutral = { throttle: 0, brake: 0, steer: 0 };
+const neutral = { clutch: 0, throttle: 0, brake: 0, steer: 0 };
 function fixture() {
   const setupWindow = new EventTarget(), setupDocument = new EventTarget();
   globalThis.window = setupWindow;
   globalThis.document = setupDocument;
-  const buttons = Object.fromEntries(['throttle', 'brake', 'left', 'right'].map(action => [action, new Element(action)]));
+  const buttons = Object.fromEntries(['throttle', 'brake', 'left', 'right', 'clutch'].map(action => [action, new Element(action)]));
   const reset = new Element('reset');
   const root = { querySelectorAll: () => Object.values(buttons), querySelector: () => reset };
   let count = 0;
@@ -29,7 +29,7 @@ function fixture() {
 test('keyboard reset clears held commands and ignores auto-repeat until fresh press', () => {
   const f = fixture();
   f.key('KeyW'); f.key('KeyD');
-  assert.deepEqual(f.controls.read(), { throttle: 1, brake: 0, steer: 1 });
+  assert.deepEqual(f.controls.read(), { ...neutral, throttle: 1, steer: 1 });
   assert.equal(f.key('KeyR').defaultPrevented, true);
   assert.equal(f.resets(), 1);
   assert.deepEqual(f.controls.read(), neutral);
@@ -44,7 +44,7 @@ test('touch reset clears all simultaneous inputs', () => {
   f.key('KeyW');
   f.emit(f.buttons.right, 'pointerdown', { pointerId: 2 });
   f.emit(f.buttons.brake, 'pointerdown', { pointerId: 3 });
-  assert.deepEqual(f.controls.read(), { throttle: 1, brake: 1, steer: 1 });
+  assert.deepEqual(f.controls.read(), { ...neutral, throttle: 1, brake: 1, steer: 1 });
   f.emit(f.reset, 'click');
   assert.equal(f.resets(), 1);
   assert.deepEqual(f.controls.read(), neutral);
@@ -53,9 +53,9 @@ test('simultaneous pointer release, cancellation and loss of capture clear indep
   const f = fixture();
   f.emit(f.buttons.throttle, 'pointerdown', { pointerId: 1 });
   f.emit(f.buttons.right, 'pointerdown', { pointerId: 2 });
-  assert.deepEqual(f.controls.read(), { throttle: 1, brake: 0, steer: 1 });
+  assert.deepEqual(f.controls.read(), { ...neutral, throttle: 1, steer: 1 });
   f.emit(f.buttons.throttle, 'pointercancel', { pointerId: 1 });
-  assert.deepEqual(f.controls.read(), { throttle: 0, brake: 0, steer: 1 });
+  assert.deepEqual(f.controls.read(), { ...neutral, steer: 1 });
   f.emit(f.buttons.right, 'lostpointercapture', { pointerId: 2 });
   assert.deepEqual(f.controls.read(), neutral);
   f.emit(f.buttons.left, 'pointerdown', { pointerId: 5 });
@@ -93,4 +93,21 @@ test('camera click and key cycle views without changing driving inputs', () => {
   assert.deepEqual(f.controls.read(), neutral);
   f.emit(button, 'click');
   assert.equal(view(), 'Right');
+});
+
+test('clutch follows keyboard and simultaneous touch, clearing on reset and focus loss', () => {
+  const f = fixture();
+  f.key('KeyX');
+  f.key('KeyW');
+  assert.deepEqual(f.controls.read(), { ...neutral, clutch: 1, throttle: 1 });
+  f.key('KeyR');
+  assert.deepEqual(f.controls.read(), neutral);
+  f.emit(f.buttons.clutch, 'pointerdown', { pointerId: 6 });
+  f.emit(f.buttons.throttle, 'pointerdown', { pointerId: 7 });
+  assert.deepEqual(f.controls.read(), { ...neutral, clutch: 1, throttle: 1 });
+  f.emit(f.buttons.clutch, 'pointercancel', { pointerId: 6 });
+  assert.deepEqual(f.controls.read(), { ...neutral, throttle: 1 });
+  f.key('KeyX');
+  f.emit(f.window, 'blur');
+  assert.deepEqual(f.controls.read(), neutral);
 });
