@@ -1,6 +1,6 @@
 # Sprint race
 
-The lab and the race share the Phase 4 fixed-step player simulation. Race mode has a three-second countdown, one timed lap, standings, a minimap, a finish screen and one to four cars. The timer includes the short approach from the starting grid. A vehicle completes a lap after its unwrapped progress crosses one full route length. Crossing the line from the grid starts the lap without awarding a finish.
+The lab and the race share a fixed-step solver. Named cars in sprint and solo runs use [vehicle-specific parameters](VEHICLES.md). Race mode has a three-second countdown, one timed lap, standings, a minimap, a finish screen and one to four cars. The timer includes the short approach from the starting grid. A vehicle completes a lap after its unwrapped progress crosses one full route length. Crossing the line from the grid starts the lap without awarding a finish.
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
@@ -24,6 +24,6 @@ Use self-contained glTF 2.0 binary files with metres, Y up and the nose toward n
 
 ## Scope and verification
 
-The course projects each fixed step onto nearby segments and unwraps distance at the timing line. Height and bank orient the car visually. Longitudinal physics are planar, all player cars share a generic setup, and rivals use a curvature-limited speed profile with passing offsets. Wall and vehicle contacts use a simplified corridor and vehicle footprint. There is no detailed scenery collision, body damage or model-specific engine calibration.
+The course projects each fixed step onto nearby segments and unwraps distance at the timing line. Height and bank orient the car visually. Longitudinal physics are planar. Rivals use per-car corner speed, power and traction estimates with passing offsets. Wall and vehicle contacts use a simplified corridor and vehicle footprint. There is no detailed scenery collision, body damage or validation against measured engine maps.
 
 Run `npm test` for route validation, projection, banking, contacts, recovery, standings and a complete assisted lap, alongside the lab regressions. Run `npm run test:browser` for the local WebGL lab and the practice race, including the touch UI. The suite needs no private assets. Keep physical-device profiling separate from emulated viewport checks.

@@ -272,6 +272,19 @@ try {
   await race.locator('a[href="race.html"]').tap();
   await race.locator('#garage').waitFor({ state: 'visible' });
   assert.equal(await race.locator('#name').innerText(), 'Club Circuit');
+  for (const [power, gears] of [[404, 6], [416, 6], [416, 6], [745, 8]]) {
+    assert.ok((await race.locator('#specs').innerText()).includes(power + ' kW'));
+    await race.locator('#specs').tap();
+    assert.equal(await race.locator('#ratios span').count(), gears);
+    assert.equal(await race.locator('#specPower').innerText(), power + ' kW');
+    for (const id of ['powerLine', 'torqueLine']) {
+      const line = await race.locator('#' + id).getAttribute('d');
+      assert.ok(line.startsWith('M') && !/NaN|Infinity/.test(line));
+    }
+    await race.locator('#closeSpecs').tap();
+    await race.locator('#next').tap();
+  }
+  console.log('PASS vehicle selection, six and eight forward ratios and interactive spec sheets');
   await race.locator('#next').tap();
   assert.match(await race.locator('#counter').innerText(), /02/);
   await race.locator('#listen').tap();
@@ -293,12 +306,24 @@ try {
   assert.equal(await race.locator('#assist').getAttribute('aria-pressed'), 'false');
   await race.locator('#recover').tap();
   await race.waitForFunction(() => document.querySelector('#speed').textContent === '0');
+  assert.equal(await race.locator('#rpm').innerText(), '1600 RPM');
   await race.locator('#pause').tap();
   await race.locator('#resume').tap();
   await race.setViewportSize({ width: 390, height: 844 });
   await race.locator('#pause').tap();
   await race.locator('#exit').tap();
   assert.ok(await race.locator('#garage').isVisible());
+  await race.locator('#specs').tap();
+  await race.locator('#solo').tap();
+  await race.waitForFunction(() => document.querySelector('#rank').textContent === 'SOLO');
+  await race.locator('#pause').tap();
+  await race.locator('#retry').tap();
+  await race.locator('#pause').tap();
+  assert.match(await race.locator('#sessionType').innerText(), /SOLO/);
+  await race.locator('#exit').tap();
+  await race.locator('#start').tap();
+  await race.waitForFunction(() => document.querySelector('#rank').textContent.includes('/ 4'));
+  console.log('PASS solo test, retry and return to a four-car grid');
   assert.deepEqual(sprint.errors, []);
   assert.deepEqual(sprint.external, []);
   await sprint.context.close();

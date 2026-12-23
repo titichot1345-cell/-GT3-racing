@@ -1,4 +1,5 @@
-import { STEP, CAR } from '../physics/engine.js';
+import { showSpecs } from './specs.js';
+import { STEP } from '../physics/engine.js';
 import { createRace } from './race.js';
 import { localPack, practicePack } from './assets.js';
 import { createView } from './view.js';
@@ -34,7 +35,7 @@ const options = settings(changed => {
     dirty = true;
   }
 }, sound);
-let preview;
+let preview, solo = false;
 function stopPreview() {
   if (!preview) return;
   clearInterval(preview);
@@ -47,7 +48,7 @@ function stopPreview() {
 el('listen').onclick = () => {
   if (preview) return stopPreview();
   const recorded = hasRecording();
-  const demo = createRace(pack.course, 1);
+  const demo = createRace(pack.course, 1, models);
   const label = { v8: 'V8', flat6: 'FLAT 6', hybrid: 'V6 TURBO' }[profile(models[0].title)];
   el('listen').setAttribute('aria-pressed', 'true');
   el('listen').querySelector('span').textContent = 'หยุดเสียง';
@@ -108,17 +109,21 @@ function minimap(course) {
   };
 }
 
-function selectCar(change) {
+function selectCar(change, single = false) {
   stopPreview();
   dirty = true;
   selected = (selected + change + pack.fleet.length) % pack.fleet.length;
   models = pack.fleet.slice(selected).concat(pack.fleet.slice(0, selected));
-  race = createRace(pack.course, models.length);
+  race = createRace(pack.course, single ? 1 : models.length, models);
   race.session.assist = assist;
   const count = 'CAR  0' + (selected + 1) + ' / 0' + models.length;
   el('counter').textContent = hasRecording() ? count + '   •   ONBOARD' : count;
   el('model').textContent = titles[models[0].title] ?? models[0].title;
   el('assist').setAttribute('aria-pressed', String(assist));
+  const car = race.physics.car;
+  el('specs').hidden = !car.curve;
+  if (car.curve) el('specs').textContent = car.engine + '  ·  ' + car.powerKW + ' kW  ·  ' +
+    car.mass.toLocaleString('en-US') + ' kg  ·  ' + car.ratios.length + ' เกียร์';
 }
 function garage() {
   mode = 'garage';
@@ -153,8 +158,10 @@ async function load(files) {
     }
   }
 }
-function start() {
-  selectCar(0);
+function start(single) {
+  solo = single;
+  selectCar(0, single);
+  el('sessionType').textContent = single ? 'GT3 / SOLO' : 'GT3 / SPRINT';
   el('garage').hidden = el('overlay').hidden = true;
   el('hud').hidden = false;
   countdown = 3;
@@ -171,7 +178,8 @@ function pause(finish = false) {
   input.reset();
   el('overlay').hidden = false;
   el('resume').hidden = finish;
-  el('result').textContent = finish ? 'อันดับ ' + race.session.position + ' / ' + models.length : 'หยุดชั่วคราว';
+  const result = solo ? 'จบรอบทดสอบ' : 'อันดับ ' + race.session.position + ' / ' + models.length;
+  el('result').textContent = finish ? result : 'หยุดชั่วคราว';
   el('summary').textContent = finish ? 'เวลารวม  ' + fmt(race.player.finish) :
     'ใช้ลูกศรหรือ WASD ขับรถ • C เปลี่ยนกล้อง • R คืนรถ • H เปิดหรือปิดตัวช่วย';
 }
@@ -187,9 +195,11 @@ function hud() {
   const s = race.physics.state;
   el('speed').textContent = Math.round(s.speed * 3.6);
   el('gear').textContent = s.gear;
-  el('rev').style.transform = 'scaleX(' + Math.min(1, s.rpm / CAR.redlineRPM) + ')';
+  el('rpm').textContent = Math.round(s.rpm / 10) * 10 + ' RPM';
+  el('speedo').classList.toggle('shift', s.rpm >= race.physics.car.shiftUpRPM * .965);
+  el('rev').style.transform = 'scaleX(' + Math.min(1, s.rpm / race.physics.car.redlineRPM) + ')';
   el('progress').value = Math.max(0, race.player.distance / pack.course.length);
-  el('rank').textContent = 'P' + race.session.position + ' / ' + models.length;
+  el('rank').textContent = solo ? 'SOLO' : 'P' + race.session.position + ' / ' + models.length;
   el('clock').textContent = fmt(race.session.time);
   el('notice').textContent = countdown > 0 ? Math.ceil(countdown) : race.session.time < .85 ? 'GO' :
     race.session.flash ? 'ชน' : s.longitudinalSpeed < -2 ? 'กดคืนรถ' : '';
@@ -253,9 +263,15 @@ el('files').onchange = async e => {
   if (files.length) await load(files);
   e.target.value = '';
 };
+el('specs').onclick = () => showSpecs(race.physics.car, el('model').textContent);
 el('next').onclick = () => selectCar(1);
 el('prev').onclick = () => selectCar(-1);
-el('start').onclick = el('retry').onclick = start;
+el('start').onclick = () => start(false);
+el('retry').onclick = () => start(solo);
+el('solo').onclick = () => {
+  el('specSheet').close();
+  start(true);
+};
 el('pause').onclick = () => pause();
 el('resume').onclick = resume;
 el('exit').onclick = garage;
@@ -267,7 +283,7 @@ el('assist').onclick = () => {
   el('assist').setAttribute('aria-pressed', String(assist));
 };
 addEventListener('keydown', e => {
-  if (e.repeat || el('panel').open) return;
+  if (e.repeat || el('panel').open || el('specSheet').open) return;
   if (e.code === 'Escape') return mode === 'paused' ? resume() : pause();
   if (mode !== 'driving') return;
   const button = { KeyC: 'view', KeyR: 'recover', KeyH: 'assist' }[e.code];

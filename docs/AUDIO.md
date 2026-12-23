@@ -14,7 +14,7 @@ A matching pack replaces both the procedural engine and optional WAV layers on t
 
 - The sampler tracks crank phase and blends nearby RPM recordings with separate drive and coast layers in each gear. A single recorded shift is triggered for each adjacent gear change while moving.
 - The pit layer fades out as RPM rises. Low-speed, light-throttle first gear extends the blend into the constant-speed pit range. There is no dedicated pit lane or position sensor. Idle uses a slowed low-RPM recording when a stationary take is unavailable.
-- The shared physics still shift at 7,300 RPM. For the audio alone, 1,000–7,300 simulator RPM corresponds to roughly 1,600–8,845 estimated source RPM, with playback capped at 9,080 RPM. The garage preview shows source RPM. Source values and gear labels are acoustic estimates.
+- Race playback uses the selected vehicle's crank RPM directly. The Porsche setup shifts near 8,850 RPM under load. Older generic simulations can still map 1,000–7,300 simulator RPM to approximately 1,600–8,845 source RPM. The garage onboard preview is a scripted listening sequence. Recording labels are acoustic estimates.
 - Packs are JSON up to 12,500,000 bytes. Set `format` to `onboard-1`, `profile` to `flat6`, and `rate` to an integer from 22,050 to 48,000 Hz. Each of at most 120 entries in `clips` has a `kind`, integer `rpm`, integer `cycles` and base64 `pcm` containing signed little-endian 16-bit mono audio. Allow 256 samples to five seconds per clip, with at most 12,000,000 base64 characters overall.
 - Supply at least one loop for `pit`, `drive1` through `drive6` and `coast1` through `coast6`. Each loop must span at least two 720-degree cycles. Its nominal 800–10,000 RPM must agree with `120 * cycles * rate / sampleCount` within 60 RPM. Supply one shot per destination gear from `up2` to `up6` and `down5` to `down1`, setting both RPM and cycles to zero.
 
@@ -32,7 +32,7 @@ Supply up to 12 clips, each 0.5–10 seconds, at 800–9,000 RPM and up to 6 MB.
 
 ## Sound model
 
-- The player feeds engine torque, RPM, gear, limiter, individual tyre slip, speed and relative impacts into the mixer. The three voices vary bank order, resonant delays, harmonics and motor speed scaling. Drive ratios and dynamics remain those of the generic simulation.
+- The player feeds engine torque, RPM, gear, limiter, individual tyre slip, speed and relative impacts into the mixer. The three voices vary bank order, resonant delays, harmonics and motor speed scaling. Named cars use their own ratios and crank RPM. The generic setup retains its original pitch scaling.
 - Engine events excite two filtered exhaust paths plus intake and chassis resonances. The signal includes gearbox whine, upshift cuts, downshift blips, overrun crackles and turbo noise on the hybrid profile. These are designed effects without measured manufacturer calibration.
 - Opponents use estimated geared RPM, distance attenuation, radial Doppler shift, listener-relative panning and high-frequency damping. The Spa pit straight has a stronger stereo reflection zone. There is no ray-traced acoustic model.
 - Wheel shoulders sample a spatial index of tagged surface triangles. Kerbs, grass and gravel have distinct sounds when the corresponding mesh is reached inside the existing collision corridor. Grip remains under the existing physics model.

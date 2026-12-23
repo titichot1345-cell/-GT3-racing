@@ -58,15 +58,29 @@ export function createCourse(points) {
     return { distance, offset: (x - p.x) * Math.cos(p.heading) + (z - p.z) * Math.sin(p.heading) };
   }
   // Backward braking pass around a closed loop, including the seam.
-  const speeds = segments.map(({ start }) => {
-    const curve = Math.abs(angle(at(start + 8).heading - at(start - 8).heading)) / 16;
-    return Math.min(69, Math.sqrt(8.6 / Math.max(.001, curve)));
-  });
-  for (let i = speeds.length * 2 - 1; i >= 0; i--) {
-    const k = i % speeds.length;
-    speeds[k] = Math.min(speeds[k], Math.sqrt(speeds[(k + 1) % speeds.length] ** 2 + 18 * segments[k].size));
+  const curvature = segments.map(({ start }) =>
+    Math.abs(angle(at(start + 8).heading - at(start - 8).heading)) / 16);
+  const plans = new WeakMap();
+  function speedPlan(car) {
+    if (car && plans.has(car)) return plans.get(car);
+    const tuned = Boolean(car?.curve);
+    // Reserve grip for steering corrections and simultaneous braking.
+    // v² * curvature = margin * mu * (g + downforce / mass).
+    const corner = tuned ? .62 * car.grip * car.gravity : 8.6;
+    const aero = tuned ? .62 * car.grip * .5 * car.airDensity * car.liftArea / car.mass : 0;
+    const ceiling = tuned ? car.shiftUpRPM * Math.PI * car.wheelRadius /
+      (30 * car.finalDrive * car.ratios.at(-1)) : 69;
+    const brake = tuned ? .64 * car.grip * car.gravity : 9;
+    const speeds = curvature.map(k => Math.min(ceiling, Math.sqrt(corner / Math.max(.0001, k - aero))));
+    for (let i = speeds.length * 2 - 1; i >= 0; i--) {
+      const k = i % speeds.length;
+      speeds[k] = Math.min(speeds[k], Math.sqrt(speeds[(k + 1) % speeds.length] ** 2 + 2 * brake * segments[k].size));
+    }
+    const lookup = d => speeds[locate(d)];
+    if (car) plans.set(car, lookup);
+    return lookup;
   }
-  return { length, at, points, project, speedAt: d => speeds[locate(d)] };
+  return { length, at, points, project, speedPlan, speedAt: speedPlan() };
 }
 
 export function practiceCourse() {

@@ -101,6 +101,13 @@ export function createView(canvas, pack) {
   function draw(race, models, garage, far) {
     const state = race.physics.state;
     const leader = race.player;
+    // Also hide leftover meshes if a solo run follows a full starting grid.
+    for (let i = race.cars.length; i < models.length; i++) {
+      const { car, levels, pad } = models[i];
+      car.visible = false;
+      for (const mesh of levels) mesh.visible = false;
+      if (pad) pad.visible = false;
+    }
     race.cars.forEach((driver, i) => {
       const { car, body, wheelVisuals, levels, pad } = models[i];
       const distance = Math.abs(driver.distance - leader.distance);

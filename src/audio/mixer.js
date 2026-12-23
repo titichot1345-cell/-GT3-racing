@@ -86,8 +86,8 @@ export function createMixer(rate, seed = 1931) {
         rpm += (target.rpm - rpm) * (target.gear > 1 ? fast : slow);
         load += (target.load - load) * fast;
         pan += (target.pan - pan) * fast;
-        const rev = clamp(rpm / 7800, 1.22), idle = clamp(1.8 - rpm / 850);
-        const crank = rpm * spec.ratio * (1 + wobble * (.003 + idle * .033) + blip * .115);
+        const rev = clamp(rpm / (target.redline || 7800), 1.22), idle = clamp(1.8 - rpm / 850);
+        const crank = rpm * (target.redline ? 1 : spec.ratio) * (1 + wobble * (.003 + idle * .033) + blip * .115);
         phase += crank * n / (120 * rate);
         if (phase >= period) {
           phase -= period;
