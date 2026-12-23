@@ -13,9 +13,13 @@
   <main id="garage" hidden>
     <header>
       <div><span class="flag"></span> GT3 <em>RACING</em></div>
-      <label class="tile" id="import">เปิดชุด GLB<input id="files" type="file" accept=".glb" multiple></label>
+      <div class="actions">
+        <button id="listen" aria-pressed="false"><i class="wave" aria-hidden="true"></i><span>ลองเสียง</span></button>
+        <button id="options">ตั้งค่า</button>
+        <label class="tile" id="import">เปิดชุด GLB<input id="files" type="file" accept=".glb" multiple></label>
+      </div>
     </header>
-    <div id="venue"><small>SPRINT &nbsp; / &nbsp; 01 LAP</small><h1 id="name"></h1><div id="details"></div></div>
+    <div id="venue"><small>SPRINT &nbsp; / &nbsp; 01 LAP</small><h1 id="name"></h1><div id="details"></div><div id="listening" hidden></div></div>
     <div id="dock">
       <div class="picker">
         <button id="prev" aria-label="รถคันก่อนหน้า">‹</button>
@@ -36,6 +40,7 @@
     </nav>
     <canvas id="map" width="300" height="320" aria-label="แผนที่สนาม"></canvas>
     <div id="notice"></div>
+    <output id="metrics" hidden></output>
     <div id="speedo" class="tile">
       <div><b id="speed">0</b> <small>KM/H</small> <strong id="gear">1</strong></div>
       <div id="rev"></div>
@@ -54,8 +59,34 @@
       <button class="go" id="resume">ขับต่อ</button>
       <button id="retry">เริ่มใหม่</button>
       <button id="exit">เลือกรถ</button>
+      <button id="tune">ตั้งค่า</button>
     </div>
   </section>
+  <dialog id="panel" aria-labelledby="settingsTitle">
+    <form method="dialog">
+      <div class="bar"><small>GT3 &nbsp; / &nbsp; SETUP</small><button id="done">เสร็จ</button></div>
+      <h2 id="settingsTitle">เสียงและภาพ</h2>
+      <div class="channels">
+        <label>เสียงรวม<input id="volume" type="range" min="0" max="100"><output></output></label>
+        <label>เครื่องยนต์<input id="engine" type="range" min="0" max="100"><output></output></label>
+        <label>คู่แข่ง<input id="rivals" type="range" min="0" max="100"><output></output></label>
+        <label>ยางและสนาม<input id="effects" type="range" min="0" max="100"><output></output></label>
+      </div>
+      <div class="bar"><label for="quality">กราฟิก</label>
+        <select id="quality">
+          <option value="auto">อัตโนมัติ</option><option value="low">ต่ำ • 60%</option>
+          <option value="medium">กลาง • 80%</option><option value="high">สูง • 100%</option>
+        </select></div>
+      <div class="bar"><label for="stats">แสดง FPS และภาระการเรนเดอร์</label><input type="checkbox" id="stats"></div>
+      <details><summary>นำเข้าเสียงเครื่องยนต์จริง (.wav)</summary>
+        <p>เลือกคลิปเสียงคงรอบ 0.5–10 วินาที สูงสุด 12 ไฟล์ ใช้ช่องซ้าย ไฟล์ละไม่เกิน 6 MB ชื่อไฟล์ระบุเครื่องและรอบต่อนาที เช่น v8-3000.wav, flat6-4500.wav หรือ hybrid-6000.wav</p>
+        <p>เกมผสมคลิปใกล้รอบที่ระบุไว้กับเสียงจำลอง เสียงที่เลือกจะอยู่ในหน่วยความจำจนกว่าจะโหลดหน้าใหม่</p>
+        <input id="wav" type="file" multiple accept=".wav,audio/wav">
+        <p id="sampleStatus" role="status"></p>
+      </details>
+      <footer id="audioStatus">เสียงเริ่มเมื่อกดลองเสียงหรือเริ่มแข่ง</footer>
+    </form>
+  </dialog>
   <script type="module" src="src/race/main.js"></script>
 </body>
 </html>

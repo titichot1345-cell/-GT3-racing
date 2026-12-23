@@ -2,6 +2,10 @@ import { STEP, CAR } from '../physics/engine.js';
 import { createRace } from './race.js';
 import { localPack, practicePack } from './assets.js';
 import { createView } from './view.js';
+import { soundFrame, profile } from '../audio/telemetry.js';
+import { createSound } from '../audio/output.js';
+import { createMonitor } from './performance.js';
+import { settings } from './settings.js';
 import { controls } from './controls.js';
 
 const el = id => document.getElementById(id);
@@ -15,6 +19,47 @@ const titles = { 'Porsche-2024': 'Porsche 992 GT3 R • 2024', 'AMG-GT3': 'Merce
   'Porsche-992': 'Porsche 992 GT3 R', 'Formula-2020': 'Mercedes F1 • 2020' };
 let pack, models, race, view, paintMap, selected = 0, assist = true, far = false;
 let mode = 'loading', countdown = 0, last = 0, accumulator = 0;
+
+const sound = createSound(text => { el('audioStatus').textContent = text; });
+const monitor = createMonitor(matchMedia('(pointer: coarse)').matches);
+const options = settings(changed => {
+  if (view && changed) {
+    view.configure(monitor.configure(options.quality));
+    dirty = true;
+  }
+}, sound);
+let preview;
+function stopPreview() {
+  if (!preview) return;
+  clearInterval(preview);
+  preview = null;
+  sound.stop();
+  el('listen').setAttribute('aria-pressed', 'false');
+  el('listen').querySelector('span').textContent = 'ลองเสียง';
+  el('listening').hidden = true;
+}
+el('listen').onclick = () => {
+  if (preview) return stopPreview();
+  const demo = createRace(pack.course, 1);
+  const label = { v8: 'V8', flat6: 'FLAT 6', hybrid: 'V6 TURBO' }[profile(models[0].title)];
+  el('listen').setAttribute('aria-pressed', 'true');
+  el('listen').querySelector('span').textContent = 'หยุดเสียง';
+  el('listening').hidden = false;
+  sound.update(soundFrame(demo, pack, models, options.mix));
+  sound.start(true);
+  const origin = performance.now();
+  preview = setInterval(() => {
+    const t = (performance.now() - origin) / 1000;
+    if (t >= 9) return stopPreview();
+    while (demo.session.time < t) {
+      const s = demo.session.time;
+      demo.tick({ steer: 0, throttle: Number(s > .77 && s < 7.1), brake: Number(s > 7.35) });
+    }
+    const state = demo.physics.state;
+    el('listening').textContent = label + '   /   ' + Math.round(state.rpm) + ' RPM   /   G' + state.gear;
+    sound.update(soundFrame(demo, pack, models, options.mix));
+  }, 1000 / 60);
+};
 
 function minimap(course) {
   const map = el('map'), ctx = map.getContext('2d');
@@ -48,6 +93,7 @@ function minimap(course) {
 }
 
 function selectCar(change) {
+  stopPreview();
   dirty = true;
   selected = (selected + change + pack.fleet.length) % pack.fleet.length;
   models = pack.fleet.slice(selected).concat(pack.fleet.slice(0, selected));
@@ -65,12 +111,15 @@ function garage() {
   selectCar(0);
 }
 async function load(files) {
+  stopPreview();
+  const began = performance.now();
   el('loading').hidden = false;
   try {
     const next = files ? await localPack(files) : practicePack();
     view?.dispose();
     pack = next;
     view = createView(el('world'), pack);
+    view.configure(monitor.configure(options.quality, performance.now() - began));
     paintMap = minimap(pack.course);
     selected = 0;
     el('name').textContent = pack.title === 'Spa-1992-Mobile' ? 'Spa-Francorchamps' : pack.title;
@@ -95,9 +144,12 @@ function start() {
   accumulator = 0;
   last = performance.now();
   mode = 'driving';
+  sound.update(soundFrame(race, pack, models, options.mix, far));
+  sound.start(true);
 }
 function pause(finish = false) {
   if (mode !== 'driving') return;
+  sound.stop();
   mode = finish ? 'finished' : 'paused';
   input.reset();
   el('overlay').hidden = false;
@@ -110,6 +162,8 @@ function resume() {
   if (mode !== 'paused') return;
   last = performance.now();
   mode = 'driving';
+  sound.update(soundFrame(race, pack, models, options.mix, far));
+  sound.start();
   el('overlay').hidden = true;
 }
 function hud() {
@@ -142,7 +196,21 @@ function frame(now) {
         accumulator -= STEP;
       }
     }
-    view.draw(race, models, false, far);
+    sound.update(soundFrame(race, pack, models, options.mix, far));
+    const sample = monitor.sample(elapsed, options.quality === 'auto');
+    if (sample?.resize) view.rescale(sample.scale);
+    const info = view.draw(race, models, false, far);
+    if (sample) {
+      if (options.stats) {
+        const heap = performance.memory?.usedJSHeapSize;
+        el('metrics').textContent = [
+          Math.round(sample.fps) + ' FPS   ' + sample.ms.toFixed(1) + ' ms',
+          info.triangles.toLocaleString('en') + ' TRI   ' + info.calls + ' CALLS',
+          info.width + '×' + info.height + '   ' + info.textures + ' TEX',
+          'LOAD ' + (sample.loadTime / 1000).toFixed(2) + ' s' + (heap ? '  JS ' + Math.round(heap / 1048576) + ' MB' : '')
+        ].join('\n');
+      }
+    }
     hud();
     if (race.player.finish !== null) pause(true);
   }
@@ -167,14 +235,14 @@ el('assist').onclick = () => {
   el('assist').setAttribute('aria-pressed', String(assist));
 };
 addEventListener('keydown', e => {
-  if (e.repeat) return;
+  if (e.repeat || el('panel').open) return;
   if (e.code === 'Escape') return mode === 'paused' ? resume() : pause();
   if (mode !== 'driving') return;
   const button = { KeyC: 'view', KeyR: 'recover', KeyH: 'assist' }[e.code];
   if (button) el(button).click();
 });
-addEventListener('blur', () => { input.reset(); pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('blur', () => { stopPreview(); input.reset(); pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { stopPreview(); pause(); } });
 addEventListener('resize', () => { dirty = true; });
 if (embedded) {
   el('import').hidden = true;

@@ -14,7 +14,7 @@ header { padding-top: max(16px, env(safe-area-inset-top)); font-size: clamp(18px
 em, small, #rank { color: var(--lime) }
 .flag { display: inline-block; width: .88em; height: .7em; transform: skew(-18deg); background: repeating-linear-gradient(90deg, var(--lime) 0 23%, transparent 23% 34%) }
 #import { position: relative; overflow: hidden; font-size: 14px; font-style: normal; letter-spacing: 0; font-weight: 600 }
-input { opacity: 0; position: absolute; inset: 0; width: 100%; cursor: pointer }
+#files { opacity: 0; position: absolute; inset: 0; width: 100%; cursor: pointer }
 #venue { margin-top: 5dvh; width: fit-content }
 small { font-weight: 800; letter-spacing: .12em; font-size: .75rem }
 h1, h2 { font-weight: 900; font-style: italic; margin: .1em 0; font-size: clamp(29px, 4vw, 58px); letter-spacing: -.045em }
@@ -86,4 +86,45 @@ progress { position: absolute; bottom: 0; width: 100%; height: 6px; accent-color
 @media (max-width: 355px) {
   .picker b { font-size: 16px }
   nav button { padding: 4px 6px; min-width: 34px; font-size: 12px }
+}
+
+.actions, #listen, .bar { display: flex; align-items: center; gap: 8px }
+.actions { font: 600 14px Arial, system-ui, sans-serif; letter-spacing: 0; text-shadow: none }
+#listen[aria-pressed="true"] { color: var(--lime); border-color: var(--lime) }
+.wave { height: 16px; width: 17px; background: currentColor; clip-path: polygon(0 35%,12% 35%,12% 65%,0 65%,0 35%,25% 35%,25% 10%,37% 10%,37% 90%,25% 90%,25% 35%,50% 35%,50% 0,62% 0,62% 100%,50% 100%,50% 35%,75% 35%,75% 20%,87% 20%,87% 80%,75% 80%,75% 35%) }
+#listening, #metrics { background: #081520db; color: var(--lime); font: bold 12px/1.55 monospace; padding: 5px 9px; border-radius: 6px; width: fit-content; white-space: pre-line }
+#listening { margin-top: 8px }
+#metrics { position: absolute; top: 68px; right: var(--edge); text-align: right; font-size: 11px; pointer-events: none }
+#panel { background: #0a1521; color: #f5f7fa; padding: 0; border: 1px solid #455566; border-radius: 18px; width: min(94vw, 486px); max-height: 92dvh; touch-action: pan-y; overscroll-behavior: contain }
+#panel::backdrop { background: #02090dde }
+#panel form { padding: 0 22px 20px }
+#panel h2 { margin: 0 0 12px; font-size: 26px; font-style: normal }
+#panel label { padding: 0; min-height: auto; border: none; background: none; font-size: 14px; touch-action: pan-y }
+#panel .bar, .channels label { min-height: 54px; justify-content: space-between }
+#panel .bar:first-child { position: sticky; top: 0; background: #0a1521; z-index: 2; padding: 12px 0 }
+#done { min-height: 36px; font-size: 14px; color: #091521; background: var(--lime) }
+.channels { margin-bottom: 10px; border-block: 1px solid #344353 }
+.channels label { display: grid; grid-template-columns: 98px 1fr 34px; gap: 6px; align-items: center }
+#panel input { accent-color: var(--lime); max-width: 100%; min-width: 0 }
+#panel input[type="range"] { width: 100%; height: 32px; touch-action: none }
+#panel output { text-align: right; font: 600 13px monospace; color: var(--lime) }
+#panel select { padding: 10px; border: 1px solid #334454; background: #142736; border-radius: 8px; font: inherit }
+#stats { width: 21px; height: 21px }
+#panel details { border-top: 1px solid #344353; padding: 14px 0; font-size: 14px; line-height: 1.55 }
+#panel summary { cursor: pointer }
+#panel p, #panel footer { color: #b7c4cf; font-weight: 400; font-size: 13px }
+@media (max-width: 640px) {
+  .actions { gap: 4px }
+  .actions button, .actions #import { padding: 5px 9px; font-size: 13px; min-height: 38px; display: flex; align-items: center }
+  #overlay button { margin-bottom: 5px; padding: 5px 10px; font-size: 14px }
+}
+@media (max-width: 470px) {
+  header:has(#import:not([hidden])) { flex-wrap: wrap }
+  #venue { margin-top: 2dvh }
+  .actions #import { max-width: 110px }
+  #metrics { font-size: 10px }
+}
+@media (max-width: 380px) {
+  .wave { display: none }
+  .channels label { grid-template-columns: 85px 1fr 30px }
 }

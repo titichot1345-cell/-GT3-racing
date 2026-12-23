@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { carLevels, textureManager } from './detail.js';
 
 function addStripe(scene, course) {
   const p = course.at(0);
@@ -29,7 +30,12 @@ function shadowMap() {
 
 export function createView(canvas, pack) {
   const mobile = matchMedia('(pointer: coarse)').matches;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.info.autoReset = false;
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial());
+  const screen = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 5);
+  screen.position.z = 1;
+  let quality, scale, targetBuffer;
   const camera = new THREE.PerspectiveCamera(57, 1, .18, 1400);
   const scene = new THREE.Scene();
   const sky = document.createElement('canvas');
@@ -50,36 +56,75 @@ export function createView(canvas, pack) {
   scene.add(sun);
   addStripe(scene, pack.course);
   const shadow = shadowMap();
-  for (const { car } of pack.fleet) {
-    scene.add(car);
+  for (const model of pack.fleet) {
+    const { car } = model;
+    model.levels = carLevels(car);
+    scene.add(car, ...model.levels);
     if (car.userData.kind === 'vehicle') {
       const pad = new THREE.Mesh(new THREE.PlaneGeometry(3.7, 6.85),
         new THREE.MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false }));
       pad.rotation.x = -Math.PI / 2;
       pad.position.y = .04;
-      car.add(pad);
+      model.pad = pad;
+      scene.add(pad);
     }
   }
+  const textures = textureManager(scene);
   function resize() {
+    camera.far = scale < .75 ? 410 : quality.horizon;
+    scene.fog.density = 2.28 / camera.far;
     camera.aspect = innerWidth / innerHeight;
     camera.fov = camera.aspect < .8 ? 70 : 56;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.4 : 1.6, Math.sqrt((mobile ? 980000 : 1850000) / (innerWidth * innerHeight))));
-    renderer.setSize(innerWidth, innerHeight, false);
+    const ratio = scale * Math.min(devicePixelRatio, mobile ? 1.65 : 1.85,
+      Math.sqrt((mobile ? 1500000 : 2150000) / (innerWidth * innerHeight)));
+    renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio);
+    targetBuffer?.dispose();
+    targetBuffer = null;
+    if (quality.samples && scale >= .75) {
+      targetBuffer = new THREE.WebGLRenderTarget(canvas.width, canvas.height, {
+        samples: Math.min(quality.samples, renderer.capabilities.maxSamples),
+        colorSpace: THREE.SRGBColorSpace
+      });
+      quad.material.map = targetBuffer.texture;
+    }
   }
-  resize();
+  function configure(config) {
+    quality = config;
+
+    textures(config.texture);
+    scale = config.scale;
+    resize();
+  }
   addEventListener('resize', resize);
   const target = new THREE.Vector3();
   function draw(race, models, garage, far) {
     const state = race.physics.state;
     const leader = race.player;
     race.cars.forEach((driver, i) => {
-      const { car, body, wheelVisuals } = models[i];
-      car.visible = !i || (!garage && Math.abs(driver.distance - leader.distance) < 245);
-      if (!car.visible) return;
+      const { car, body, wheelVisuals, levels, pad } = models[i];
+      const distance = Math.abs(driver.distance - leader.distance);
+      const visible = !i || (!garage && distance < 245);
+      const d = distance / (scale < .75 ? .67 : quality.lod);
+      const tier = d < (scale < .75 ? 7 : 12) ? -1 : d < 30 ? 0 : d < 80 ? 1 : d < 150 ? 2 : 3;
+      car.visible = visible && tier < 0;
+      levels.forEach((mesh, k) => { mesh.visible = visible && tier === k; });
+      if (pad) pad.visible = visible && d < 92;
+      if (!visible) return;
       const p = pack.course.at(driver.distance, driver.offset);
       car.position.set(i ? p.x : state.x, p.y + .025, i ? p.z : state.z);
       car.rotation.set(p.pitch, -(i ? p.heading : state.heading), p.roll, 'YXZ');
+      if (pad?.visible) {
+        pad.position.copy(car.position);
+        pad.position.y += .042;
+        pad.quaternion.copy(car.quaternion);
+        pad.rotateX(-Math.PI / 2);
+      }
+      if (tier >= 0) {
+        levels[tier].position.copy(car.position);
+        levels[tier].quaternion.copy(car.quaternion);
+        return;
+      }
       if (!i) body.rotation.set(state.suspension.pitch, 0, state.suspension.roll);
       for (const wheel of state.wheels) {
         const { pivot, roll } = wheelVisuals[wheel.id];
@@ -100,7 +145,15 @@ export function createView(canvas, pack) {
     camera.position.applyQuaternion(car.quaternion).add(car.position);
     target.applyQuaternion(car.quaternion).add(car.position);
     camera.lookAt(target);
+    renderer.info.reset();
+    renderer.setRenderTarget(targetBuffer);
     renderer.render(scene, camera);
+    if (targetBuffer) {
+      renderer.setRenderTarget(null);
+      renderer.render(quad, screen);
+    }
+    return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+      textures: renderer.info.memory.textures, width: canvas.width, height: canvas.height };
   }
   function dispose() {
     removeEventListener('resize', resize);
@@ -111,7 +164,10 @@ export function createView(canvas, pack) {
       o.material?.dispose();
     });
     scene.background.dispose();
+    targetBuffer?.dispose();
+    quad.geometry.dispose();
+    quad.material.dispose();
     renderer.dispose();
   }
-  return { draw, dispose };
+  return { draw, dispose, configure, rescale(value) { scale = value; resize(); } };
 }

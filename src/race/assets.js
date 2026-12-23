@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCourse, practiceCourse } from './course.js';
+import { buildSurface, splitTrack } from './detail.js';
 import { createVehicle } from '../renderer/vehicle.js';
 
 function practiceTrack(course) {
@@ -51,7 +52,10 @@ export function practicePack() {
     });
     return { car, body, wheelVisuals, title: 'GT3  /  0' + (i + 1) };
   });
-  return { title: 'Club Circuit', course, track: practiceTrack(course), fleet };
+  const track = practiceTrack(course);
+  for (let i = 1; i <= 3; i++) track.children[i].userData.surface = i === 1 ? 'road' : 'kerb';
+  const sample = buildSurface(track);
+  return { title: 'Club Circuit', course, track, fleet, surface: (x, z) => sample(x, z) || 'grass' };
 }
 
 function importedVehicle(car) {
@@ -88,12 +92,14 @@ export function prepareTrack(track) {
     const a = o.geometry.attributes.position;
     if (a.count % 4) throw new Error('Invalid tree geometry');
     const geo = new THREE.PlaneGeometry(1, 1);
-    const planes = new THREE.InstancedMesh(geo, o.material, a.count / 4);
+    const batches = new Map();
     const mat = new THREE.Matrix4();
     for (let i = 0; i < a.count; i += 4) {
       mat.makeScale(a.getX(i + 1) - a.getX(i), a.getY(i + 2) - a.getY(i), 1);
       mat.setPosition((a.getX(i) + a.getX(i + 1)) / 2, (a.getY(i) + a.getY(i + 2)) / 2, a.getZ(i));
-      planes.setMatrixAt(i / 4, mat);
+      const id = Math.floor(mat.elements[12] / 360) * 65536 + Math.floor(mat.elements[14] / 360);
+      if (!batches.has(id)) batches.set(id, []);
+      batches.get(id).push(mat.clone());
     }
     o.material.onBeforeCompile = shader => {
       shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `
@@ -106,7 +112,11 @@ export function prepareTrack(track) {
         gl_Position = projectionMatrix * mvPosition;
       `);
     };
-    o.parent.add(planes);
+    for (const batch of batches.values()) {
+      const planes = new THREE.InstancedMesh(geo, o.material, batch.length);
+      batch.forEach((matrix, i) => planes.setMatrixAt(i, matrix));
+      o.parent.add(planes);
+    }
     o.removeFromParent();
     o.geometry.dispose();
   }
@@ -130,6 +140,8 @@ export async function localPack(files) {
   }
   if (!track || !fleet.length) throw new Error('เลือกทั้งสนามและรถ');
   const course = createCourse(track.userData.route);
+  const surface = buildSurface(track);
   prepareTrack(track);
-  return { course, track, fleet, title: track.userData.name };
+  splitTrack(track);
+  return { course, track, fleet, surface, title: track.userData.name };
 }
