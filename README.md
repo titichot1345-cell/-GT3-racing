@@ -1,6 +1,12 @@
 # GT3 Racing
 A new, original web-native GT3-inspired racing simulator. Three.js r180 / WebGL 2 handles rendering; JavaScript implements the simulation independently. No legacy game code or proprietary game engine.
 
+## Phase 7 — Vehicle-specific physics
+
+On the race screen, select a car and tap the specification strip below its name. The sheet plots the same torque and power curves used by the simulator. Tap **ลองขับเดี่ยว** to drive a one-lap solo test or close the sheet and choose **เริ่มแข่ง** for the field. The HUD displays crank RPM and a shift warning. Retry keeps the current mode.
+
+The Porsche 992 entries share one setup. The AMG and Formula models have their own drivetrains, chassis and aero. Practice cars 01, 02/03 and 04 map to AMG, Porsche and Formula respectively. The physics lab keeps its reference configuration. See [assumptions, sources and repeatable tests](docs/VEHICLES.md).
+
 ## Phase 6 — Race audio and performance
 
 In the sprint garage, **ลองเสียง** previews the selected engine. The three synthesized profiles use a nine-second launch, upshift and braking sequence. Open **ตั้งค่า** for a four-channel mixer, local WAV or `.gt3audio` import, graphics settings and the performance display. The repository distributes code only for the vehicle and recording imports.

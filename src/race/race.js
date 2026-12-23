@@ -1,29 +1,39 @@
 import { createPhysics, CAR, STEP } from '../physics/engine.js';
+import { vehicleFor } from '../physics/vehicles.js';
 import { angle, clamp } from './course.js';
 
 function assistedInput(course, player, state, input, cars) {
+  const spec = player.spec;
   const speed = state.speed;
   const target = course.at(player.distance + 6 + speed * .45, player.lane);
   const dx = target.x - state.x, dz = target.z - state.z;
   const error = angle(Math.atan2(dx, -dz) - state.heading);
   const curvature = 2 * Math.sin(error) / Math.max(2, Math.hypot(dx, dz));
-  const lock = Math.min(CAR.maxSteer, Math.atan2(CAR.wheelbase * CAR.grip *
-    (CAR.gravity + state.downforce / CAR.mass), speed ** 2));
-  const steer = Math.atan(CAR.wheelbase * curvature) / lock;
-  let targetSpeed = course.speedAt(player.distance + 5 + .12 * speed);
+  const lock = Math.min(spec.maxSteer, Math.atan2(spec.wheelbase * spec.grip *
+    (spec.gravity + state.downforce / spec.mass), speed ** 2));
+  const steer = Math.atan(spec.wheelbase * curvature) / lock;
+  let targetSpeed = player.speedAt(player.distance + 5 + .12 * speed);
   for (const car of cars) {
     const gap = car.distance - player.distance;
-    if (gap <= 0 || gap > 33 || Math.min(Math.abs(car.offset - player.offset), Math.abs(car.offset - player.lane)) > 2.4 || car.finish !== null) continue;
-    targetSpeed = Math.min(targetSpeed, Math.max(0, car.speed + (gap - 8.5) * .85));
+    if (gap <= 0 || gap > 40 || car.finish !== null) continue;
+    if (gap < 4.8 && Math.abs(car.offset - player.offset) >= 2.06) continue;
+    // Anticipate rivals crossing the requested line before they enter it.
+    const travel = clamp(car.lane - car.offset, -2.6, 2.6);
+    const clearance = offset => Math.abs(offset - car.offset - clamp(offset - car.offset,
+      Math.min(0, travel), Math.max(0, travel)));
+    if (Math.min(clearance(player.offset), clearance(player.lane)) > 2.65) continue;
+    targetSpeed = Math.min(targetSpeed, Math.max(0, car.speed + (gap - 10.5) * .85));
   }
   const excess = speed - targetSpeed;
   return { steer: clamp(steer, -1, 1), throttle: input.throttle * clamp(.6 - excess, 0, 1),
     brake: Math.max(input.brake, clamp(.24 * excess, 0, .92)) };
 }
 
-export function createRace(course, count = 4) {
-  const physics = createPhysics(), state = physics.state;
+export function createRace(course, count = 4, fleet = []) {
+  const specs = Array.from({ length: count }, (_, i) => vehicleFor(fleet[i]?.title));
+  const physics = createPhysics(specs[0]), state = physics.state;
   const cars = Array.from({ length: count }, (_, i) => ({
+    spec: specs[i], speedAt: specs[i] === CAR ? course.speedAt : course.speedPlan(specs[i]),
     distance: -6 - (count - i - 1) * 8, offset: i % 2 ? 1.5 : -1.5, lane: 0,
     speed: 0, finish: null, spin: 0
   }));
@@ -79,7 +89,7 @@ export function createRace(course, count = 4) {
     if (Math.abs(player.offset) > limit) {
       const side = Math.sign(player.offset);
       player.offset = side * (limit - .15);
-      player.lane = side * (limit - .6);
+      player.lane = 0;
       const heading = course.at(player.distance).heading;
       const normalX = Math.cos(heading) * side, normalZ = Math.sin(heading) * side;
       const impact = Math.max(0, state.vx * normalX + state.vz * normalZ);
@@ -108,6 +118,14 @@ export function createRace(course, count = 4) {
       }
       if (ahead) car.lane = ahead.offset >= 0 ? -1.8 : 1.8;
       else if (Math.abs(car.distance - player.distance) > 24) car.lane = Math.sin(car.distance / 92 + i) * 1.45;
+      const gap = car.distance - player.distance;
+      if (Math.abs(gap) < 10 && Math.abs(car.offset - player.offset) > 2.06) {
+        const sign = Math.sign(car.offset - player.offset);
+        if (sign * (car.lane - player.offset) < 2.4) {
+          const edge = course.at(car.distance).width - 1.15;
+          car.lane = clamp(player.offset + sign * 2.4, -edge, edge);
+        }
+      }
       car.offset += clamp(car.lane - car.offset, -STEP * 2.6, STEP * 2.6);
       for (const other of rivals) {
         if (other === car || Math.abs(other.distance - car.distance) >= 4.8) continue;
@@ -115,11 +133,19 @@ export function createRace(course, count = 4) {
           car.offset = other.offset + (car.offset >= other.offset ? 2.1 : -2.1);
         }
       }
-      const target = course.speedAt(car.distance + 6) * (.78 + .045 * i);
-      car.speed += clamp(target - car.speed, -12 * STEP, (5.3 - car.speed * .055) * STEP);
+      const spec = car.spec;
+      const target = car.speedAt(car.distance + 6) * (.78 + .045 * i);
+      // Rivals follow a speed plan with a traction and power ceiling.
+      // They do not run three extra wheel solvers on the mobile main thread.
+      const pressure = .5 * spec.airDensity * car.speed ** 2;
+      const grip = spec.grip * (spec.gravity + pressure * spec.liftArea / spec.mass);
+      const accel = spec.powerKW ? .78 * Math.min(grip * spec.rearLoadFraction,
+        (1000 * spec.powerKW * spec.efficiency / Math.max(1, car.speed) -
+        pressure * spec.dragArea) / spec.mass) : 5.3 - car.speed * .055;
+      car.speed += clamp(target - car.speed, -(spec.powerKW ? .85 * grip : 12) * STEP, accel * STEP);
       if (ahead && ahead.distance - car.distance < 5.6) car.speed = Math.min(car.speed, ahead.speed);
       car.distance += car.speed * STEP;
-      car.spin += car.speed * STEP / CAR.wheelRadius;
+      car.spin += car.speed * STEP / spec.wheelRadius;
     }
     updatePlayer(input);
     for (const car of cars) {

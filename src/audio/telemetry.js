@@ -1,30 +1,32 @@
 import { sourceRPM } from './onboard.js';
+import { vehicleFor } from '../physics/vehicles.js';
+import { torqueAt } from '../physics/powertrain.js';
 import { CAR } from '../physics/engine.js';
 import { clamp } from '../race/course.js';
 
 const unit = value => clamp(value, 0, 1);
 export const defaults = { volume: .78, engine: .92, rivals: .62, effects: .8 };
 export function profile(title = '') {
-  if (/Porsche| 0[23]$/i.test(title)) return 'flat6';
-  return /Formula|F1|04/i.test(title) ? 'hybrid' : 'v8';
+  return vehicleFor(title).sound ?? 'v8';
 }
-export function spatialVoice(name, speed, forward, side, closing) {
+export function spatialVoice(name, speed, forward, side, closing, car = CAR) {
   const distance = Math.hypot(forward, side);
   const doppler = 343 / (343 - clamp(closing, -95, 95));
-  const shaft = speed * CAR.finalDrive * 30 / (Math.PI * CAR.wheelRadius);
+  const shaft = speed * car.finalDrive * 30 / (Math.PI * car.wheelRadius);
   let g = 0;
-  while (g < CAR.ratios.length - 1 && shaft * CAR.ratios[g] > CAR.shiftUpRPM) g++;
+  while (g < car.ratios.length - 1 && shaft * car.ratios[g] > car.shiftUpRPM) g++;
   return {
     name, speed, gear: g + 1, load: .48 + .32 * unit(speed / 24),
-    rpm: clamp(shaft * CAR.ratios[g] + 180, CAR.idleRPM, CAR.redlineRPM) * doppler,
+    rpm: clamp(shaft * car.ratios[g] + 180, car.idleRPM, car.redlineRPM) * doppler,
     gain: .54 * unit((130 - distance) / 32) / (1 + (distance / 10) ** 1.32),
     pan: .84 * side / Math.max(2, distance), brightness: .65 / (1 + distance * .042) * (forward < 0 ? .78 : 1)
   };
 }
 export function soundFrame(race, pack, models, mix = defaults, far = false) {
   const s = race.physics.state, d = s.powertrain;
+  const spec = race.physics.car;
   const voices = [{ name: profile(models[0].title), speed: s.speed, rpm: s.rpm,
-    gear: s.gear, load: unit(d.engineTorque / 480), cut: d.limiter,
+    gear: s.gear, load: unit(d.engineTorque / (spec.curve ? torqueAt(spec, s.rpm) : 480)), cut: d.limiter,
     gain: far ? .76 : 1, pan: 0, brightness: far ? .38 : .82 }];
   const sn = Math.sin(s.heading), cs = Math.cos(s.heading);
   for (let i = 1; i < race.cars.length; i++) {
@@ -33,15 +35,20 @@ export function soundFrame(race, pack, models, mix = defaults, far = false) {
     const approaching = ((s.vx - Math.sin(p.heading) * other.speed) * x +
       (s.vz + Math.cos(p.heading) * other.speed) * z) / Math.max(1, Math.hypot(x, z));
     voices.push(spatialVoice(profile(models[i].title), other.speed,
-      x * sn - z * cs, x * cs + z * sn, approaching));
+      x * sn - z * cs, x * cs + z * sn, approaching, other.spec));
   }
-  for (const voice of voices) voice.sourceRPM = sourceRPM(voice.rpm);
+  for (let i = 0; i < voices.length; i++) {
+    const voice = voices[i], car = race.cars[i].spec;
+    // Named setups already supply engine RPM directly to their sound profiles.
+    voice.sourceRPM = car.sound ? voice.rpm : sourceRPM(voice.rpm);
+    if (car.sound) voice.redline = car.redlineRPM;
+  }
   let slip = 0, kerb = 0, gravel = 0, grass = 0;
   const moving = unit(s.speed / 9);
   for (const w of s.wheels) {
     const spin = Math.max(0, Math.abs(w.slipRatio) - .092) * 3.4;
     const slide = Math.max(0, Math.abs(w.slipAngle) - .046) * 9;
-    slip = Math.max(slip, unit(spin + slide) * unit(Math.max(s.speed, Math.abs(w.omega) * .33) / 8));
+    slip = Math.max(slip, unit(spin + slide) * unit(Math.max(s.speed, Math.abs(w.omega) * spec.wheelRadius) / 8));
     const x = s.x + sn * w.longitudinal + cs * w.lateral;
     const z = s.z - cs * w.longitudinal + sn * w.lateral;
     // Include the outer shoulder of the tyre where it first crosses a kerb.

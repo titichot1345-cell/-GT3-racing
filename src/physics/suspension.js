@@ -16,8 +16,8 @@ export function createSuspension() {
   return { heave: 0, heaveRate: 0, pitch: 0, pitchRate: 0, roll: 0, rollRate: 0 };
 }
 
-export function createCorner(front, preload) {
-  const { spring, damping } = front ? SUSPENSION.front : SUSPENSION.rear;
+export function createCorner(front, preload, chassis = SUSPENSION) {
+  const { spring, damping } = front ? chassis.front : chassis.rear;
   return { padTime: 0, padHeight: 0, padSpeed: 0,
     springRate: spring, damping, preload, compression: 0, compressionRate: 0,
     springForce: preload, damperForce: 0, normalLoad: preload, inContact: true };
@@ -73,17 +73,17 @@ export function solveLoads(body, wheels, totalLoad) {
 // Positive pitch raises the nose. Positive roll raises the right side.
 // A contact force at ground level drives the body angles. Spring/damper
 // reactions at the actual wheel offsets supply the restoring moments.
-export function advanceBody(body, wheels, groundForward, groundRight, downforce, aeroFrontFraction, dt) {
-  let pitchMoment = SUSPENSION.cgHeight * groundForward;
-  let rollMoment = SUSPENSION.cgHeight * groundRight;
+export function advanceBody(body, wheels, groundForward, groundRight, downforce, aeroFrontFraction, dt, chassis = SUSPENSION) {
+  let pitchMoment = chassis.cgHeight * groundForward;
+  let rollMoment = chassis.cgHeight * groundRight;
   for (const w of wheels) {
     const aero = downforce * (w.front ? aeroFrontFraction : 1 - aeroFrontFraction) / 2;
     const excess = w.normalLoad - w.preload - aero;
     pitchMoment += w.longitudinal * excess;
     rollMoment += w.lateral * excess;
   }
-  body.pitchRate += pitchMoment / SUSPENSION.pitchInertia * dt;
-  body.rollRate += rollMoment / SUSPENSION.rollInertia * dt;
+  body.pitchRate += pitchMoment / chassis.pitchInertia * dt;
+  body.rollRate += rollMoment / chassis.rollInertia * dt;
   body.pitch += body.pitchRate * dt;
   body.roll += body.rollRate * dt;
   body.heave += body.heaveRate * dt;

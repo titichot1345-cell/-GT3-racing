@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>GT3 Racing • Sprint</title>
+  <title>GT3 Racing • Phase 7</title>
   <link rel="stylesheet" href="race.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
 </head>
@@ -23,7 +23,8 @@
     <div id="dock">
       <div class="picker">
         <button id="prev" aria-label="รถคันก่อนหน้า">‹</button>
-        <div><small id="counter"></small><b id="model"></b></div>
+        <div><small id="counter"></small><b id="model"></b>
+          <button id="specs" aria-label="ดูสเปกรถ" aria-haspopup="dialog"></button></div>
         <button id="next" aria-label="รถคันถัดไป">›</button>
       </div>
       <button id="start" class="go">เริ่มแข่ง <span class="arrow"></span></button>
@@ -43,7 +44,7 @@
     <output id="metrics" hidden></output>
     <div id="speedo" class="tile">
       <div><b id="speed">0</b> <small>KM/H</small> <strong id="gear">1</strong></div>
-      <div id="rev"></div>
+      <div id="rpm"></div><div id="rev"></div>
     </div>
     <div id="pedals">
       <div><button data-drive="left" aria-label="ซ้าย">‹</button><button data-drive="right" aria-label="ขวา">›</button></div>
@@ -53,7 +54,7 @@
   </section>
   <section id="overlay" hidden>
     <div class="tile">
-      <small>GT3 / SPRINT</small>
+      <small id="sessionType">GT3 / SPRINT</small>
       <h2 id="result"></h2>
       <p id="summary"></p>
       <button class="go" id="resume">ขับต่อ</button>
@@ -62,6 +63,36 @@
       <button id="tune">ตั้งค่า</button>
     </div>
   </section>
+  <dialog id="specSheet" aria-labelledby="specName">
+    <form method="dialog">
+      <div class="specHead"><small id="specEngine"></small><button type="button" id="solo">ลองขับเดี่ยว</button><button id="closeSpecs" autofocus>ปิด</button></div>
+      <h2 id="specName"></h2>
+      <div class="specNumbers">
+        <span>กำลังสูงสุด<b id="specPower"></b></span>
+        <span>แรงบิดสูงสุด<b id="specTorque"></b></span>
+        <span>น้ำหนักรวม<b id="specMass"></b></span>
+      </div>
+      <div class="plot">
+        <div class="legend"><span>กำลัง (kW)</span><span>แรงบิด (Nm)</span><span>เปลี่ยนเกียร์</span></div>
+        <svg viewBox="0 0 352 110" role="img" aria-label="กราฟกำลังและแรงบิดเมื่อเหยียบคันเร่งเต็มที่">
+          <g transform="translate(28 7)">
+            <path stroke="#455665" fill="none" d="M0 0h320M0 24h320M0 48h320M0 72h320M0 96h320"/>
+            <g fill="#adc1d2" font-size="10" text-anchor="end">
+              <text x="-5" y="4">800</text><text x="-5" y="52">400</text><text x="-5" y="99">0</text>
+            </g>
+            <g fill="none" stroke-width="2.5">
+              <path id="shiftMarker" stroke="#fff" stroke-width="1" stroke-dasharray="3 3"/>
+              <path id="torqueLine" stroke="#6addff"/><path id="powerLine" stroke="#dcff40"/>
+            </g>
+          </g>
+        </svg>
+        <div class="axis"><span id="plotStart"></span>RPM<span id="plotEnd"></span></div>
+      </div>
+      <dl id="specData"></dl>
+      <div id="ratios" aria-label="อัตราทดเกียร์"></div>
+      <p>ค่าที่ใช้ในเกมรวมคนขับและน้ำมัน ตัวเลขสมรรถนะเป็นค่าจำลอง อาจต่างจากรถแข่งจริง</p>
+    </form>
+  </dialog>
   <dialog id="panel" aria-labelledby="settingsTitle">
     <form method="dialog">
       <div class="bar"><small>GT3 &nbsp; / &nbsp; SETUP</small><button id="done">เสร็จ</button></div>

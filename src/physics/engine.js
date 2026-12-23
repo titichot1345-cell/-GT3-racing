@@ -19,14 +19,16 @@ export const CAR = Object.freeze({
   stopSpeed: .045         // m/s; settling threshold, not actual tyre stiction
 });
 const DT = STEP / SUBSTEPS;
-const LF = CAR.wheelbase * CAR.rearLoadFraction;
-const LR = CAR.wheelbase - LF;
-export const WHEEL_LAYOUT = Object.freeze([
-  Object.freeze({ id: 'FL', longitudinal: LF, lateral: -CAR.frontTrack / 2, front: true, driven: false }),
-  Object.freeze({ id: 'FR', longitudinal: LF, lateral: CAR.frontTrack / 2, front: true, driven: false }),
-  Object.freeze({ id: 'RL', longitudinal: -LR, lateral: -CAR.rearTrack / 2, front: false, driven: true }),
-  Object.freeze({ id: 'RR', longitudinal: -LR, lateral: CAR.rearTrack / 2, front: false, driven: true })
-]);
+function wheelLayout(car) {
+  const front = car.wheelbase * car.rearLoadFraction;
+  const rear = front - car.wheelbase;
+  return Object.freeze(['FL', 'FR', 'RL', 'RR'].map((id, i) => Object.freeze({
+    id, longitudinal: i < 2 ? front : rear,
+    lateral: (i % 2 ? .5 : -.5) * (i < 2 ? car.frontTrack : car.rearTrack),
+    front: i < 2, driven: i >= 2
+  })));
+}
+export const WHEEL_LAYOUT = wheelLayout(CAR);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : 0));
 const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
 const normInput = input => {
@@ -34,35 +36,37 @@ const normInput = input => {
   return { clutch: clamp(u.clutch, 0, 1), throttle: clamp(u.throttle, 0, 1),
     brake: clamp(u.brake, 0, 1), steer: clamp(u.steer, -1, 1) };
 };
-function staticAxleShare(wheel) {
-  return wheel.front ? 1 - CAR.rearLoadFraction : CAR.rearLoadFraction;
-}
-function preload(wheel) {
-  return CAR.mass * CAR.gravity * staticAxleShare(wheel) / 2;
-}
-function initialState(setup = { abs: true, tc: true, surface: 'dry' }) {
-  return { x: 0, z: 0, vx: 0, vz: 0, heading: 0, yawRate: 0, speed: 0,
-    longitudinalSpeed: 0, lateralSpeed: 0, gear: 1, rpm: CAR.idleRPM, steerAngle: 0,
-    accel: 0, lateralAccel: 0, longitudinalAccel: 0, drag: 0, downforce: 0,
-    brakeRequest: 0, brakeForce: 0, driveForce: 0, rollingResistance: 0,
-    netForceX: 0, netForceZ: 0, tireForceForward: 0, tireForceRight: 0,
-    yawMoment: 0, stopCorrection: false, distance: 0, steps: 0, nextShiftStep: 0,
-    setup, powertrain: createPowertrain(CAR), aids: createAssists(), suspension: createSuspension(),
-    wheels: WHEEL_LAYOUT.map(w => ({ ...w, ...createCorner(w.front, preload(w)),
-      // Balance the front/rear linear yaw moments for equal small slip angles.
-      corneringStiffness: TYRE.corneringStiffness * 2 * staticAxleShare(w),
-      omega: 0, angle: 0, steerAngle: 0, slipRatio: 0, slipAngle: 0, fx: 0, fy: 0,
-      gripLimit: CAR.grip * surfaceFactor(setup.surface, w) * preload(w), utilization: 0, longitudinalSpeed: 0,
-      absIntegral: 0, absCut: 0, brakeTorqueCommand: 0,
-      lateralSpeed: 0, driveTorque: 0, brakeTorqueRequested: 0, brakeTorqueApplied: 0 })) };
-}
 function bodyVelocity(s) {
   const sin = Math.sin(s.heading), cos = Math.cos(s.heading);
   return { u: sin * s.vx - cos * s.vz, v: cos * s.vx + sin * s.vz, sin, cos };
 }
 // Planar rigid chassis with individual wheel slip, wheel spin and yaw moment.
 // Spring and damper reactions set each tyre's friction budget every substep.
-export function createPhysics() {
+export function createPhysics(car = CAR) {
+  const layout = car === CAR ? WHEEL_LAYOUT : wheelLayout(car);
+  const chassis = car.suspension ?? SUSPENSION;
+  function staticAxleShare(wheel) {
+    return wheel.front ? 1 - car.rearLoadFraction : car.rearLoadFraction;
+  }
+  function preload(wheel) {
+    return car.mass * car.gravity * staticAxleShare(wheel) / 2;
+  }
+  function initialState(setup = { abs: true, tc: true, surface: 'dry' }) {
+    return { x: 0, z: 0, vx: 0, vz: 0, heading: 0, yawRate: 0, speed: 0,
+      longitudinalSpeed: 0, lateralSpeed: 0, gear: 1, rpm: car.idleRPM, steerAngle: 0,
+      accel: 0, lateralAccel: 0, longitudinalAccel: 0, drag: 0, downforce: 0,
+      brakeRequest: 0, brakeForce: 0, driveForce: 0, rollingResistance: 0,
+      netForceX: 0, netForceZ: 0, tireForceForward: 0, tireForceRight: 0,
+      yawMoment: 0, stopCorrection: false, distance: 0, steps: 0, nextShiftStep: 0,
+      setup, powertrain: createPowertrain(car), aids: createAssists(), suspension: createSuspension(),
+      wheels: layout.map(w => ({ ...w, ...createCorner(w.front, preload(w), chassis),
+        // Balance the front/rear linear yaw moments for equal small slip angles.
+        corneringStiffness: (car.corneringStiffness ?? TYRE.corneringStiffness) * 2 * staticAxleShare(w),
+        omega: 0, angle: 0, steerAngle: 0, slipRatio: 0, slipAngle: 0, fx: 0, fy: 0,
+        gripLimit: car.grip * surfaceFactor(setup.surface, w) * preload(w), utilization: 0, longitudinalSpeed: 0,
+        absIntegral: 0, absCut: 0, brakeTorqueCommand: 0,
+        lateralSpeed: 0, driveTorque: 0, brakeTorqueRequested: 0, brakeTorqueApplied: 0 })) };
+  }
   const state = initialState();
   let accumulator = 0;
   function substep(input) {
@@ -70,23 +74,25 @@ export function createPhysics() {
     const { u, v, sin, cos } = bodyVelocity(state);
     const speed = Math.hypot(state.vx, state.vz);
     const throttleEffective = brake > 0 ? 0 : throttle;
-    const pressure = .5 * CAR.airDensity * speed ** 2;
-    state.downforce = CAR.liftArea * pressure;
+    const pressure = .5 * car.airDensity * speed ** 2;
+    state.downforce = car.liftArea * pressure;
+    // Sublinear tyre stiffness gain under aero loading.
+    const stiffnessScale = car.corneringStiffness ? Math.sqrt(1 + state.downforce / (car.mass * car.gravity)) : 1;
     // Map digital steering travel to a nominal grip-limited turn radius.
     // Actual motion still comes only from the four contact forces and inertia.
-    const lateralBudget = CAR.grip * (CAR.gravity + state.downforce / CAR.mass);
-    const steeringLock = Math.min(CAR.maxSteer, Math.atan2(CAR.wheelbase * lateralBudget, speed ** 2));
+    const lateralBudget = car.grip * (car.gravity + state.downforce / car.mass);
+    const steeringLock = Math.min(car.maxSteer, Math.atan2(car.wheelbase * lateralBudget, speed ** 2));
     const steerTarget = steer * steeringLock;
-    state.steerAngle += clamp(steerTarget - state.steerAngle, -CAR.steeringRate * DT, CAR.steeringRate * DT);
-    state.drag = CAR.dragArea * pressure;
-    state.rollingResistance = CAR.rollingCoefficient * CAR.mass * CAR.gravity * Math.min(1, speed / .5);
-    state.brakeRequest = brake * CAR.maxBrakeForce;
+    state.steerAngle += clamp(steerTarget - state.steerAngle, -car.steeringRate * DT, car.steeringRate * DT);
+    state.drag = car.dragArea * pressure;
+    state.rollingResistance = car.rollingCoefficient * car.mass * car.gravity * Math.min(1, speed / .5);
+    state.brakeRequest = brake * car.maxBrakeForce;
     let sumForward = 0, sumRight = 0, yawMoment = 0;
     let driveForce = 0, brakeForce = 0;
     for (const w of state.wheels) {
       if (w.padTime > 0) advancePad(w, DT);
     }
-    solveLoads(state.suspension, state.wheels, CAR.mass * CAR.gravity + state.downforce);
+    solveLoads(state.suspension, state.wheels, car.mass * car.gravity + state.downforce);
     for (const w of state.wheels) {
       w.steerAngle = w.front ? state.steerAngle : 0;
       const c = Math.cos(w.steerAngle), t = Math.sin(w.steerAngle);
@@ -95,11 +101,11 @@ export function createPhysics() {
       w.longitudinalSpeed = c * pointU + t * pointV;
       w.lateralSpeed = -t * pointU + c * pointV;
       Object.assign(w, contactPatch({ longitudinalSpeed: w.longitudinalSpeed, lateralSpeed: w.lateralSpeed,
-        omega: w.omega, radius: CAR.wheelRadius, normalLoad: w.normalLoad,
-        grip: CAR.grip * surfaceFactor(state.setup.surface, w),
-        corneringStiffness: w.corneringStiffness }));
-      w.brakeTorqueRequested = state.brakeRequest * CAR.wheelRadius *
-        (w.front ? CAR.brakeFrontFraction : 1 - CAR.brakeFrontFraction) / 2;
+        omega: w.omega, radius: car.wheelRadius, normalLoad: w.normalLoad,
+        grip: car.grip * surfaceFactor(state.setup.surface, w),
+        corneringStiffness: w.corneringStiffness * stiffnessScale }));
+      w.brakeTorqueRequested = state.brakeRequest * car.wheelRadius *
+        (w.front ? car.brakeFrontFraction : 1 - car.brakeFrontFraction) / 2;
       const forward = c * w.fx - t * w.fy;
       const right = t * w.fx + c * w.fy;
       sumForward += forward;
@@ -109,9 +115,9 @@ export function createPhysics() {
       if (brake > 0) brakeForce += Math.max(0, -w.fx * Math.sign(w.longitudinalSpeed));
     }
     updateAssists(state, input, DT);
-    advancePowertrain(state, CAR, input, DT);
+    advancePowertrain(state, car, input, DT);
     for (const w of state.wheels) {
-      Object.assign(w, integrateWheel(w.omega, w.driveTorque, w.brakeTorqueCommand, w.fx, CAR.wheelRadius, DT));
+      Object.assign(w, integrateWheel(w.omega, w.driveTorque, w.brakeTorqueCommand, w.fx, car.wheelRadius, DT));
       w.angle = wrap(w.angle + w.omega * DT);
     }
     state.tireForceForward = sumForward;
@@ -122,18 +128,18 @@ export function createPhysics() {
     // Rolling resistance acts at the road. Drag acts through the CG.
     const rolling = speed > 0 ? state.rollingResistance / speed : 0;
     advanceBody(state.suspension, state.wheels, sumForward - rolling * u, sumRight - rolling * v,
-      state.downforce, CAR.aeroFrontFraction, DT);
+      state.downforce, car.aeroFrontFraction, DT, chassis);
     const resistance = state.drag + state.rollingResistance;
     const fx = sin * sumForward + cos * sumRight - (speed > 0 ? resistance * state.vx / speed : 0);
     const fz = -cos * sumForward + sin * sumRight - (speed > 0 ? resistance * state.vz / speed : 0);
     const beforeX = state.vx, beforeZ = state.vz;
-    state.vx += fx / CAR.mass * DT;
-    state.vz += fz / CAR.mass * DT;
-    state.yawRate += yawMoment / CAR.yawInertia * DT;
+    state.vx += fx / car.mass * DT;
+    state.vz += fz / car.mass * DT;
+    state.yawRate += yawMoment / car.yawInertia * DT;
     // Numerical settlement near standstill. No reverse gear, but the dynamic
     // chassis can slide backwards during a spin. Keep that signed velocity.
-    if (throttleEffective === 0 && Math.hypot(state.vx, state.vz) < CAR.stopSpeed &&
-      Math.abs(state.yawRate) < .04 && state.wheels.every(w => Math.abs(w.omega * CAR.wheelRadius) < .15)) {
+    if (throttleEffective === 0 && Math.hypot(state.vx, state.vz) < car.stopSpeed &&
+      Math.abs(state.yawRate) < .04 && state.wheels.every(w => Math.abs(w.omega * car.wheelRadius) < .15)) {
       if (state.vx !== 0 || state.vz !== 0 || state.yawRate !== 0 || state.wheels.some(w => w.omega !== 0)) {
         state.stopCorrection = true;
       }
@@ -148,7 +154,7 @@ export function createPhysics() {
   }
   function tick(input) {
     const oldSpeed = state.speed;
-    updateGear(state, CAR, input.brake, STEP);
+    updateGear(state, car, input.brake, STEP);
     let fx = 0, fz = 0;
     state.stopCorrection = false;
     for (let i = 0; i < SUBSTEPS; i++) {
@@ -162,12 +168,12 @@ export function createPhysics() {
     state.longitudinalSpeed = u;
     state.lateralSpeed = v;
     state.accel = (state.speed - oldSpeed) / STEP;
-    state.longitudinalAccel = (sin * state.netForceX - cos * state.netForceZ) / CAR.mass;
-    state.lateralAccel = (cos * state.netForceX + sin * state.netForceZ) / CAR.mass;
+    state.longitudinalAccel = (sin * state.netForceX - cos * state.netForceZ) / car.mass;
+    state.lateralAccel = (cos * state.netForceX + sin * state.netForceZ) / car.mass;
     state.steps++;
   }
   return {
-    state,
+    state, car,
     bump(id) {
       const wheel = state.wheels.find(w => w.id === id);
       if (!wheel || wheel.padTime > 0) return false;
