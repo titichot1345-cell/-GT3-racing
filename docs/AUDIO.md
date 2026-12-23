@@ -6,7 +6,19 @@ Open the sprint page after building and serving the project. Select a car and ta
 
 In **ตั้งค่า**, adjust master, engine, opponents and track effects independently. The last channel includes tyre noise, airflow and impacts. Browser storage retains these controls and graphics settings when permitted. Tap **เสร็จ** to close. Settings can also be opened from the pause menu.
 
-### Optional recordings
+### Six-speed onboard recordings
+
+In **ตั้งค่า**, open **ชุดเสียงพิตและเกียร์ 1–6** and select a local `.gt3audio` file. Select a Porsche or practice car 02 or 03. **ONBOARD** confirms the recorded engine is active. **ลองเสียง** runs a 33.5-second listening sequence from low revs through all six gears and back down. A standalone build can preload the same data as `window.GT3_ONBOARD` before startup. The repository contains the player and tests. Recordings stay local and are cleared on reload.
+
+A matching pack replaces both the procedural engine and optional WAV layers on that profile. The other vehicles retain their own engine types. Tyres, environmental effects and opponent positioning still use the race mixer. A rejected file leaves any working pack intact.
+
+- The sampler tracks crank phase and blends nearby RPM recordings with separate drive and coast layers in each gear. A single recorded shift is triggered for each adjacent gear change while moving.
+- The pit layer fades out as RPM rises. Low-speed, light-throttle first gear extends the blend into the constant-speed pit range. There is no dedicated pit lane or position sensor. Idle uses a slowed low-RPM recording when a stationary take is unavailable.
+- The shared physics still shift at 7,300 RPM. For the audio alone, 1,000–7,300 simulator RPM corresponds to roughly 1,600–8,845 estimated source RPM, with playback capped at 9,080 RPM. The garage preview shows source RPM. Source values and gear labels are acoustic estimates.
+- Packs are JSON up to 12,500,000 bytes. Set `format` to `onboard-1`, `profile` to `flat6`, and `rate` to an integer from 22,050 to 48,000 Hz. Each of at most 120 entries in `clips` has a `kind`, integer `rpm`, integer `cycles` and base64 `pcm` containing signed little-endian 16-bit mono audio. Allow 256 samples to five seconds per clip, with at most 12,000,000 base64 characters overall.
+- Supply at least one loop for `pit`, `drive1` through `drive6` and `coast1` through `coast6`. Each loop must span at least two 720-degree cycles. Its nominal 800–10,000 RPM must agree with `120 * cycles * rate / sampleCount` within 60 RPM. Supply one shot per destination gear from `up2` to `up6` and `down5` to `down1`, setting both RPM and cycles to zero.
+
+### Optional WAV recordings
 
 Expand **นำเข้าเสียงเครื่องยนต์จริง**. Use steady engine recordings you have permission to use. Select WAV files on the local device. The game decodes the left channel and resamples to the output rate. It keeps these files in memory until reload. A new clip at the same profile and RPM replaces the old one.
 

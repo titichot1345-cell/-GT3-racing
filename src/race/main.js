@@ -3,6 +3,7 @@ import { createRace } from './race.js';
 import { localPack, practicePack } from './assets.js';
 import { createView } from './view.js';
 import { soundFrame, profile } from '../audio/telemetry.js';
+import { onboardPreview, previewLength } from '../audio/onboard.js';
 import { createSound } from '../audio/output.js';
 import { createMonitor } from './performance.js';
 import { settings } from './settings.js';
@@ -21,6 +22,11 @@ let pack, models, race, view, paintMap, selected = 0, assist = true, far = false
 let mode = 'loading', countdown = 0, last = 0, accumulator = 0;
 
 const sound = createSound(text => { el('audioStatus').textContent = text; });
+const hasRecording = () => sound.hasBank() && profile(models[0].title) === 'flat6';
+if (window.GT3_ONBOARD) {
+  sound.install(window.GT3_ONBOARD);
+  delete window.GT3_ONBOARD;
+}
 const monitor = createMonitor(matchMedia('(pointer: coarse)').matches);
 const options = settings(changed => {
   if (view && changed) {
@@ -40,16 +46,26 @@ function stopPreview() {
 }
 el('listen').onclick = () => {
   if (preview) return stopPreview();
+  const recorded = hasRecording();
   const demo = createRace(pack.course, 1);
   const label = { v8: 'V8', flat6: 'FLAT 6', hybrid: 'V6 TURBO' }[profile(models[0].title)];
   el('listen').setAttribute('aria-pressed', 'true');
   el('listen').querySelector('span').textContent = 'หยุดเสียง';
   el('listening').hidden = false;
-  sound.update(soundFrame(demo, pack, models, options.mix));
+  sound.update(recorded ? onboardPreview(0, options.mix) : soundFrame(demo, pack, models, options.mix));
   sound.start(true);
   const origin = performance.now();
   preview = setInterval(() => {
     const t = (performance.now() - origin) / 1000;
+    if (recorded) {
+      if (t >= previewLength) return stopPreview();
+      const frame = onboardPreview(t, options.mix);
+      const { sourceRPM, pit, gear, load } = frame.voices[0];
+      el('listening').textContent = (pit ? 'พิต' : 'G' + gear + (load ? ' • เร่ง' : ' • ผ่อน')) +
+        '   /   ' + sourceRPM + ' RPM';
+      sound.update(frame);
+      return;
+    }
     if (t >= 9) return stopPreview();
     while (demo.session.time < t) {
       const s = demo.session.time;
@@ -99,7 +115,8 @@ function selectCar(change) {
   models = pack.fleet.slice(selected).concat(pack.fleet.slice(0, selected));
   race = createRace(pack.course, models.length);
   race.session.assist = assist;
-  el('counter').textContent = 'CAR  0' + (selected + 1) + ' / 0' + models.length;
+  const count = 'CAR  0' + (selected + 1) + ' / 0' + models.length;
+  el('counter').textContent = hasRecording() ? count + '   •   ONBOARD' : count;
   el('model').textContent = titles[models[0].title] ?? models[0].title;
   el('assist').setAttribute('aria-pressed', String(assist));
 }
@@ -216,6 +233,21 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+el('onboard').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  stopPreview();
+  try {
+    if (file.size > 12500000) throw new Error('ชุดเสียงมีขนาดใหญ่เกินไป');
+    const count = sound.install(JSON.parse(await file.text()));
+    el('bankStatus').textContent = 'Flat-6 • ' + count + ' คลิป';
+    if (mode === 'garage') selectCar(0);
+  } catch {
+    el('bankStatus').textContent = 'เปิดชุดเสียงไม่สำเร็จ ตรวจไฟล์ .gt3audio';
+  }
+  e.target.value = '';
+};
+if (sound.hasBank()) el('bankStatus').textContent = 'Flat-6 • ใช้เสียงบันทึกจริง';
 el('files').onchange = async e => {
   const files = [...e.target.files];
   if (files.length) await load(files);

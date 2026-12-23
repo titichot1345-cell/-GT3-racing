@@ -1,3 +1,4 @@
+import { sourceRPM } from './onboard.js';
 import { CAR } from '../physics/engine.js';
 import { clamp } from '../race/course.js';
 
@@ -34,6 +35,7 @@ export function soundFrame(race, pack, models, mix = defaults, far = false) {
     voices.push(spatialVoice(profile(models[i].title), other.speed,
       x * sn - z * cs, x * cs + z * sn, approaching));
   }
+  for (const voice of voices) voice.sourceRPM = sourceRPM(voice.rpm);
   let slip = 0, kerb = 0, gravel = 0, grass = 0;
   const moving = unit(s.speed / 9);
   for (const w of s.wheels) {

@@ -3,9 +3,11 @@ A new, original web-native GT3-inspired racing simulator. Three.js r180 / WebGL 
 
 ## Phase 6 — Race audio and performance
 
-On the sprint garage screen **ลองเสียง** previews the selected engine through a nine-second launch, upshift and braking sequence. **ตั้งค่า** opens the four-channel mixer, local WAV import, graphics profiles and performance display. The game creates the sound from running physics. The three default voices are synthetic interpretations. No recordings or vehicle models are distributed with the repository.
+In the sprint garage, **ลองเสียง** previews the selected engine. The three synthesized profiles use a nine-second launch, upshift and braking sequence. Open **ตั้งค่า** for a four-channel mixer, local WAV or `.gt3audio` import, graphics settings and the performance display. The repository distributes code only for the vehicle and recording imports.
 
-See [audio, graphics and device checks](docs/AUDIO.md) for the signal path, WAV naming convention, automated checks and physical-device test plan.
+With a flat-six onboard pack loaded, Porsche and practice cars 02 and 03 use recorded sounds for low-speed running, acceleration, overrun and gear changes. **ONBOARD** identifies these cars. Their 33.5-second preview runs through all six gears and back down. During a race, the same sampler follows the actual simulation.
+
+See [audio, graphics and device checks](docs/AUDIO.md) for the signal path, onboard pack format, WAV naming convention, automated checks and physical-device test plan.
 
 ## Phase 5 — Sprint race
 

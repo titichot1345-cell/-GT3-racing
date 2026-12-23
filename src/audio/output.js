@@ -1,14 +1,21 @@
+import { decodeOnboard, recordedVoice } from './onboard.js';
 import { createMixer } from './mixer.js';
 
 const worklet = () => `
 const create = ${createMixer.toString()};
+const recorded = ${recordedVoice.toString()};
 class Engine extends AudioWorkletProcessor {
   constructor() {
     super();
     this.mixer = create(sampleRate);
     this.port.onmessage = ({ data }) => {
-      if (data.reset) this.mixer = create(sampleRate);
-      else if (data.samples) this.mixer.setSamples(data.samples);
+      if (data.reset) {
+        this.mixer = create(sampleRate);
+        if (this.pack) this.mixer.setOnboard(this.pack, recorded);
+      } else if (data.onboard) {
+        this.pack = data.onboard;
+        this.mixer.setOnboard(this.pack, recorded);
+      } else if (data.samples) this.mixer.setSamples(data.samples);
       else this.mixer.set(data);
     };
   }
@@ -33,7 +40,7 @@ async function createOutput(ctx, bus) {
       // Some local-file browsers disallow module URLs. Queue short PCM buffers below.
     } finally { if (!local) URL.revokeObjectURL(url); }
   }
-  let mixer = createMixer(ctx.sampleRate), end = 0, timer;
+  let mixer = createMixer(ctx.sampleRate), end = 0, timer, pack;
   function pump() {
     const now = ctx.currentTime;
     end = Math.max(end, now + .005);
@@ -50,8 +57,13 @@ async function createOutput(ctx, bus) {
   return {
     kind: 'Web Audio PCM',
     send(data) {
-      if (data.reset) mixer = createMixer(ctx.sampleRate);
-      else if (data.samples) mixer.setSamples(data.samples);
+      if (data.reset) {
+        mixer = createMixer(ctx.sampleRate);
+        if (pack) mixer.setOnboard(pack, recordedVoice);
+      } else if (data.onboard) {
+        pack = data.onboard;
+        mixer.setOnboard(pack, recordedVoice);
+      } else if (data.samples) mixer.setSamples(data.samples);
       else mixer.set(data);
     },
     wake() { clearInterval(timer); pump(); timer = setInterval(pump, 23); },
@@ -62,6 +74,12 @@ async function createOutput(ctx, bus) {
 export function createSound(report) {
   let ctx, bus, output, ready, active = false, timer, frame;
   const samples = new Map();
+  let onboard;
+  function install(raw) {
+    onboard = decodeOnboard(raw);
+    if (output) output.send({ onboard });
+    return raw.clips.length;
+  }
   function prepare() {
     if (!ready) {
       ctx = new AudioContext({ latencyHint: 'interactive' });
@@ -70,6 +88,7 @@ export function createSound(report) {
       bus.connect(ctx.destination);
       ready = createOutput(ctx, bus).then(o => {
         output = o;
+        if (onboard) output.send({ onboard });
         report(o.kind);
       });
     }
@@ -137,5 +156,5 @@ export function createSound(report) {
     if (!active) stop();
     return samples.size;
   }
-  return { start, stop, update, importSamples };
+  return { start, stop, update, importSamples, install, hasBank: () => Boolean(onboard) };
 }

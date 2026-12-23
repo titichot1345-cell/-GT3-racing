@@ -153,6 +153,12 @@ export function createMixer(rate, seed = 1931) {
   const lateL = pipe(.0817, .43, 3400), lateR = pipe(.1059, .39, 3150);
   const wash = low(6), rough = low(115), dcL = low(26), dcR = low(26);
   const bank = [], recordings = [];
+  let onboard, factory;
+  function setOnboard(pack, makeVoice) {
+    onboard = pack;
+    factory = makeVoice;
+    bank.length = 0;
+  }
   let frame, impact = 0, clonk = 0, squeal = 0, rubber = 0, rumble = 0, kerb = 0, gust = 0;
   let speed = 0, echo = 0, master = 0, lastContact = 0, lastGear = 0, gravel = 0;
   let trackGain = 0, motorGain = 0, rivalsGain = 0;
@@ -171,24 +177,27 @@ export function createMixer(rate, seed = 1931) {
       impact = frame.impact;
       lastContact = frame.contacts;
     }
-    if (lastGear && self.gear !== lastGear) clonk = .45;
+    if (lastGear && self.gear !== lastGear && self.name !== onboard?.profile) clonk = .45;
     lastGear = self.gear;
     for (let i = 0; i < frame.voices.length; i++) {
       const info = frame.voices[i];
-      if (!bank[i] || bank[i].name !== info.name) bank[i] = { name: info.name, voice: motor(info.name, !i) };
+      if (!bank[i] || bank[i].name !== info.name) {
+        const voice = info.name === onboard?.profile ? factory(onboard, rate, i) : motor(info.name, !i);
+        bank[i] = { name: info.name, voice };
+      }
       bank[i].voice.set(info);
     }
     bank.length = frame.voices.length;
     let sum = 0;
     for (const s of recordings) {
       s.speed = clamp(self.rpm / s.rpm, 2);
-      s.target = s.name === self.name ? clamp(1 - Math.abs(Math.log2(self.rpm / s.rpm)) / .61) : 0;
+      s.target = s.name === self.name && self.name !== onboard?.profile ? clamp(1 - Math.abs(Math.log2(self.rpm / s.rpm)) / .61) : 0;
       sum += s.target * s.target;
     }
     for (const s of recordings) s.target /= Math.max(1, Math.sqrt(sum));
   }
   function render(left, right) {
-    if (!frame) { left.fill(0); right.fill(0); return; }
+    if (!frame || !bank.length) { left.fill(0); right.fill(0); return; }
     for (let i = 0; i < left.length; i++) {
       const car = frame.voices[0], n = noise(), m = noise();
       speed += (car.speed - speed) * slow;
@@ -253,5 +262,5 @@ export function createMixer(rate, seed = 1931) {
       right[i] = .96 * b / Math.sqrt(1 + b * b);
     }
   }
-  return { set, render, setSamples };
+  return { set, render, setSamples, setOnboard };
 }
