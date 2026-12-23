@@ -266,6 +266,32 @@ try {
   assert.deepEqual(compact.external, []);
   await compact.context.close();
   console.log('PASS compact layouts, body and wheel motion, moving HUD and braking; no external requests');
+
+  const sprint = await openLab({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+  const race = sprint.page;
+  await race.locator('a[href="race.html"]').tap();
+  await race.locator('#garage').waitFor({ state: 'visible' });
+  assert.equal(await race.locator('#name').innerText(), 'Club Circuit');
+  await race.locator('#next').tap();
+  assert.match(await race.locator('#counter').innerText(), /02/);
+  await race.locator('#start').tap();
+  await race.keyboard.down('w');
+  await race.waitForFunction(() => Number(document.querySelector('#speed').textContent) > 8);
+  await race.keyboard.up('w');
+  await race.locator('#assist').tap();
+  assert.equal(await race.locator('#assist').getAttribute('aria-pressed'), 'false');
+  await race.locator('#recover').tap();
+  await race.waitForFunction(() => document.querySelector('#speed').textContent === '0');
+  await race.locator('#pause').tap();
+  await race.locator('#resume').tap();
+  await race.setViewportSize({ width: 390, height: 844 });
+  await race.locator('#pause').tap();
+  await race.locator('#exit').tap();
+  assert.ok(await race.locator('#garage').isVisible());
+  assert.deepEqual(sprint.errors, []);
+  assert.deepEqual(sprint.external, []);
+  await sprint.context.close();
+  console.log('PASS sprint selection, launch, assist, recovery, pause and garage; no external requests');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

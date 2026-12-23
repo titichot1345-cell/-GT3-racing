@@ -158,3 +158,4 @@ button[data-control="clutch"] { font-size: .72rem; color: #bcdffa; border-color:
   main { width: min(19.3rem, 100%); }
 }
 [data-wheel].modulating [data-field="slip"] { color: #ffce75; font-weight: 700; }
+h1 a { color: #dcff40; text-decoration: none; pointer-events: auto; }
