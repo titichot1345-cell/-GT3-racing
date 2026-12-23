@@ -1,6 +1,10 @@
 # GT3 Racing
 A new, original web-native GT3-inspired racing simulator. Three.js r180 / WebGL 2 handles rendering; JavaScript implements the simulation independently. No legacy game code or proprietary game engine.
 
+## Phase 9 — Race distance and session timing
+
+Choose **จำนวนรอบ** in the garage for a one-, three- or five-lap race. Solo testing remains one timed lap. The race clock starts at green, and the individual lap clock starts at the timing stripe. Each lap contains three equal-distance sectors. The HUD shows the current lap and personal best for this session. The finish screen shows the standings at the player's finish, completion status, and the player's lap and sector times. Results are held in the current session. Retry resets race timing without changing the selected race length.
+
 ## Phase 8 — Track lighting and car shadows
 
 Open **ตั้งค่า → แสงสนาม** to choose daylight (กลางวัน), sunset (แสงเย็น) or overcast (เมฆครึ้ม). The selection persists locally. Lighting changes the sky, haze, surface tint and shadow direction while leaving grip and lap timing unchanged.
@@ -25,7 +29,7 @@ See [audio, graphics and device checks](docs/AUDIO.md) for the signal path, onbo
 
 After building and serving the app, open [the race](http://127.0.0.1:8000/race.html) or select **GT3 • Race** in the lab. The included Club Circuit runs offline with four procedural cars. The Thai race screen also accepts a local GLB pack. Select **เปิดชุด GLB** and pick one course and up to four vehicles together. See the [pack format and limitations](docs/SPRINT.md).
 
-Hold **เร่ง** or W to follow the course with steering and braking assistance. Change lines with A/D to pass. **ช่วยขับ** switches to manual steering and braking. Use **เบรก** or S to brake. **คืนรถ** recovers a stalled or reversed car on its current segment. The race finishes after one full lap.
+Hold **เร่ง** or W to follow the course with steering and braking assistance. Change lines with A/D to pass. **ช่วยขับ** switches to manual steering and braking. Use **เบรก** or S to brake. **คืนรถ** recovers a stalled or reversed car on its current segment. The race finishes after the selected number of full laps.
 
 ## Phase 4 — Powertrain and driver aids
 

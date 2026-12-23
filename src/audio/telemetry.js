@@ -58,7 +58,7 @@ export function soundFrame(race, pack, models, mix = defaults, far = false) {
     if (material === 'gravel') gravel = moving;
     if (material === 'grass') grass = moving;
   }
-  const location = race.player.distance;
+  const location = pack.course.length ? ((race.player.distance % pack.course.length) + pack.course.length) % pack.course.length : race.player.distance;
   const straight = pack.title === 'Spa-1992-Mobile' && (location < 165 || location > pack.course.length - 240);
   return { ...mix, voices, slip, kerb, gravel, grass, echo: straight ? .34 : .102,
     contacts: race.session.contacts, impact: race.session.impact ?? 0 };

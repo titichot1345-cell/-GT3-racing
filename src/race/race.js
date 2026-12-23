@@ -1,6 +1,7 @@
 import { createPhysics, CAR, STEP } from '../physics/engine.js';
 import { vehicleFor } from '../physics/vehicles.js';
 import { angle, clamp } from './course.js';
+import { lapCount, newTiming, recordCrossings, orderedCars, trackGap } from './timing.js';
 
 function assistedInput(course, player, state, input, cars) {
   const spec = player.spec;
@@ -14,8 +15,9 @@ function assistedInput(course, player, state, input, cars) {
   const steer = Math.atan(spec.wheelbase * curvature) / lock;
   let targetSpeed = player.speedAt(player.distance + 5 + .12 * speed);
   for (const car of cars) {
-    const gap = car.distance - player.distance;
-    if (gap <= 0 || gap > 40 || car.finish !== null) continue;
+    if (car === player) continue;
+    const gap = trackGap(car.distance, player.distance, course.length);
+    if (gap <= 0 || gap > 40) continue;
     if (gap < 4.8 && Math.abs(car.offset - player.offset) >= 2.06) continue;
     // Anticipate rivals crossing the requested line before they enter it.
     const travel = clamp(car.lane - car.offset, -2.6, 2.6);
@@ -29,16 +31,17 @@ function assistedInput(course, player, state, input, cars) {
     brake: Math.max(input.brake, clamp(.24 * excess, 0, .92)) };
 }
 
-export function createRace(course, count = 4, fleet = []) {
+export function createRace(course, count = 4, fleet = [], laps = 1) {
+  const totalLaps = lapCount(laps);
   const specs = Array.from({ length: count }, (_, i) => vehicleFor(fleet[i]?.title));
   const physics = createPhysics(specs[0]), state = physics.state;
   const cars = Array.from({ length: count }, (_, i) => ({
     spec: specs[i], speedAt: specs[i] === CAR ? course.speedAt : course.speedPlan(specs[i]),
     distance: -6 - (count - i - 1) * 8, offset: i % 2 ? 1.5 : -1.5, lane: 0,
-    speed: 0, finish: null, spin: 0
+    speed: 0, finish: null, spin: 0, timing: newTiming()
   }));
   const player = cars[0], rivals = cars.slice(1);
-  const session = { time: 0, position: count, contacts: 0, flash: 0, assist: true };
+  const session = { time: 0, position: count, totalLaps, contacts: 0, flash: 0, assist: true };
   function place() {
     physics.reset();
     player.offset = clamp(player.offset, -1.5, 1.5);
@@ -75,17 +78,17 @@ export function createRace(course, count = 4, fleet = []) {
     player.offset = p.offset;
     player.speed = state.speed;
     for (const car of rivals) {
-      const gap = car.distance - player.distance;
-      if (Math.abs(gap) >= 4.8 || Math.abs(car.offset - player.offset) >= 2.06 || car.finish !== null) continue;
+      const gap = trackGap(car.distance, player.distance, course.length);
+      if (Math.abs(gap) >= 4.8 || Math.abs(car.offset - player.offset) >= 2.06) continue;
       const relativeSpeed = Math.abs(car.speed - state.speed);
       if (Math.abs(gap) > 3.4) {
         if (gap > 0) {
-          player.distance = car.distance - 4.84;
+          player.distance += gap - 4.84;
           const factor = Math.min(1, car.speed * .94 / Math.max(.01, state.speed));
           state.vx *= factor;
           state.vz *= factor;
         } else {
-          car.distance = player.distance - 4.84;
+          car.distance += -gap - 4.84;
           car.speed = Math.min(car.speed, state.speed * .93);
         }
       } else {
@@ -128,18 +131,24 @@ export function createRace(course, count = 4, fleet = []) {
   }
   function tick(input) {
     if (player.finish !== null) return;
+    const previous = cars.map(car => car.distance);
     session.time += STEP;
     session.flash = Math.max(0, session.flash - STEP);
     for (let i = 1; i < count; i++) {
       const car = cars[i];
-      let ahead;
+      let ahead, aheadGap = 21;
       for (const other of cars) {
-        if (other.distance > car.distance && other.distance < (ahead?.distance ?? car.distance + 21) &&
-            Math.abs(other.offset - car.offset) < 2.2) ahead = other;
+        if (other === car) continue;
+        const separation = trackGap(other.distance, car.distance, course.length);
+        if (separation > 0 && separation < aheadGap &&
+            Math.abs(other.offset - car.offset) < 2.2) {
+          ahead = other;
+          aheadGap = separation;
+        }
       }
       if (ahead) car.lane = ahead.offset >= 0 ? -1.8 : 1.8;
-      else if (Math.abs(car.distance - player.distance) > 24) car.lane = Math.sin(car.distance / 92 + i) * 1.45;
-      const gap = car.distance - player.distance;
+      else if (Math.abs(trackGap(car.distance, player.distance, course.length)) > 24) car.lane = Math.sin(car.distance / 92 + i) * 1.45;
+      const gap = trackGap(car.distance, player.distance, course.length);
       if (Math.abs(gap) < 10 && Math.abs(car.offset - player.offset) > 2.06) {
         const sign = Math.sign(car.offset - player.offset);
         if (sign * (car.lane - player.offset) < 2.4) {
@@ -149,7 +158,7 @@ export function createRace(course, count = 4, fleet = []) {
       }
       car.offset += clamp(car.lane - car.offset, -STEP * 2.6, STEP * 2.6);
       for (const other of rivals) {
-        if (other === car || Math.abs(other.distance - car.distance) >= 4.8) continue;
+        if (other === car || Math.abs(trackGap(other.distance, car.distance, course.length)) >= 4.8) continue;
         if (Math.abs(other.offset - car.offset) < 2.1) {
           car.offset = other.offset + (car.offset >= other.offset ? 2.1 : -2.1);
         }
@@ -164,18 +173,15 @@ export function createRace(course, count = 4, fleet = []) {
         (1000 * spec.powerKW * spec.efficiency / Math.max(1, car.speed) -
         pressure * spec.dragArea) / spec.mass) : 5.3 - car.speed * .055;
       car.speed += clamp(target - car.speed, -(spec.powerKW ? .85 * grip : 12) * STEP, accel * STEP);
-      if (ahead && ahead.distance - car.distance < 5.6) car.speed = Math.min(car.speed, ahead.speed);
+      if (ahead && aheadGap < 5.6) car.speed = Math.min(car.speed, ahead.speed);
       car.distance += car.speed * STEP;
       car.spin += car.speed * STEP / spec.wheelRadius;
     }
     updatePlayer(input);
-    for (const car of cars) {
-      if (car.distance >= course.length && car.finish === null) car.finish = session.time;
+    for (let i = 0; i < cars.length; i++) {
+      recordCrossings(cars[i], previous[i], session.time, course.length, totalLaps);
     }
-    session.position = 1;
-    for (const car of rivals) {
-      if (car.finish !== null || car.distance > player.distance) session.position++;
-    }
+    session.position = orderedCars(cars).indexOf(player) + 1;
   }
-  return { physics, session, player, cars, tick, recover: place };
+  return { physics, session, player, cars, tick, recover: place, standings: () => orderedCars(cars) };
 }

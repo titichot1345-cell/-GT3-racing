@@ -297,7 +297,9 @@ try {
   await race.locator('#quality').selectOption('low');
   await race.locator('#stats').check();
   await race.locator('#done').tap();
+  await race.locator('#laps').selectOption('3');
   await race.locator('#start').tap();
+  await race.waitForFunction(() => document.querySelector('#lapLine').textContent.includes('1 / 3'));
   await race.waitForFunction(() => document.querySelector('#metrics').textContent.includes('FPS'));
   assert.equal(await race.locator('#listen').getAttribute('aria-pressed'), 'false');
   console.log('PASS engine preview, mixer, performance settings, telemetry and preview shutdown');
@@ -318,6 +320,7 @@ try {
   await race.locator('#specs').tap();
   await race.locator('#solo').tap();
   await race.waitForFunction(() => document.querySelector('#rank').textContent === 'SOLO');
+  assert.match(await race.locator('#lapLine').innerText(), /1 \/ 1/);
   await race.locator('#pause').tap();
   await race.locator('#retry').tap();
   await race.locator('#pause').tap();
@@ -325,9 +328,16 @@ try {
   await race.locator('#exit').tap();
   await race.locator('#start').tap();
   await race.waitForFunction(() => document.querySelector('#rank').textContent.includes('/ 4'));
+  assert.match(await race.locator('#lapLine').innerText(), /1 \/ 3/);
+  await race.locator('#pause').tap();
+  await race.locator('#retry').tap();
+  assert.match(await race.locator('#lapLine').innerText(), /1 \/ 3/);
+  assert.equal(await race.locator('#bestLap').innerText(), '—');
+  console.log('PASS race length selection, solo timing, HUD and retry');
   console.log('PASS solo test, retry and return to a four-car grid');
   await race.reload();
   await race.locator('#garage').waitFor({ state: 'visible' });
+  assert.equal(await race.locator('#laps').inputValue(), '3');
   await race.locator('#options').tap();
   assert.equal(await race.locator('#light').inputValue(), 'sunset');
   await race.locator('#light').selectOption('overcast');
