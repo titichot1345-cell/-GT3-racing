@@ -1,3 +1,2 @@
-import { createRenderer } from './src/renderer/webgl.js';
 const status=document.querySelector('#status');
-try { const renderer=createRenderer(document.querySelector('#track')); function frame(){renderer.draw();requestAnimationFrame(frame)} requestAnimationFrame(frame);status.textContent='WebGL ready — foundation prototype'; } catch(error){status.textContent=error.message;}
+try {const [{createRenderer},{createPhysics}]=await Promise.all([import('./src/renderer/webgl.js'),import('./src/physics/engine.js')]);const renderer=createRenderer(document.querySelector('#track'));const physics=createPhysics();let previous=performance.now();function frame(now){physics.advance(Math.max(0,(now-previous)/1000));previous=now;renderer.draw(physics.state);requestAnimationFrame(frame)}requestAnimationFrame(frame);status.textContent='Three.js / WebGL 2 — foundation prototype';}catch(error){status.textContent=error.message;}
