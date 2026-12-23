@@ -38,8 +38,11 @@ export function createRace(course, count = 4) {
   }
   place();
 
-  function contact() {
-    if (session.flash === 0) session.contacts++;
+  function contact(relativeSpeed) {
+    if (session.flash === 0) {
+      session.contacts++;
+      session.impact = clamp(.18 + relativeSpeed / 12, .18, 1);
+    }
     session.flash = .25;
   }
   function updatePlayer(input) {
@@ -53,6 +56,7 @@ export function createRace(course, count = 4) {
     for (const car of rivals) {
       const gap = car.distance - player.distance;
       if (Math.abs(gap) >= 4.8 || Math.abs(car.offset - player.offset) >= 2.06 || car.finish !== null) continue;
+      const relativeSpeed = Math.abs(car.speed - state.speed);
       if (Math.abs(gap) > 3.4) {
         if (gap > 0) {
           player.distance = car.distance - 4.84;
@@ -70,7 +74,7 @@ export function createRace(course, count = 4) {
         player.offset = push;
         player.lane = push;
       }
-      contact();
+      contact(relativeSpeed);
     }
     if (Math.abs(player.offset) > limit) {
       const side = Math.sign(player.offset);
@@ -83,7 +87,7 @@ export function createRace(course, count = 4) {
       state.vz = (state.vz - 1.2 * impact * normalZ) * .86;
       state.yawRate *= .4;
       state.heading = heading + .35 * angle(state.heading - heading);
-      contact();
+      contact(impact);
     }
     if (player.offset !== p.offset || player.distance !== p.distance) {
       const corrected = course.at(player.distance, player.offset);

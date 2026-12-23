@@ -274,7 +274,18 @@ try {
   assert.equal(await race.locator('#name').innerText(), 'Club Circuit');
   await race.locator('#next').tap();
   assert.match(await race.locator('#counter').innerText(), /02/);
+  await race.locator('#listen').tap();
+  await race.waitForFunction(() => document.querySelector('#listening').textContent.includes('FLAT 6'));
+  await race.waitForFunction(() => /AudioWorklet|Web Audio PCM/.test(document.querySelector('#audioStatus').textContent));
+  await race.locator('#options').tap();
+  await race.locator('#volume').fill('42');
+  await race.locator('#quality').selectOption('low');
+  await race.locator('#stats').check();
+  await race.locator('#done').tap();
   await race.locator('#start').tap();
+  await race.waitForFunction(() => document.querySelector('#metrics').textContent.includes('FPS'));
+  assert.equal(await race.locator('#listen').getAttribute('aria-pressed'), 'false');
+  console.log('PASS engine preview, mixer, performance settings, telemetry and preview shutdown');
   await race.keyboard.down('w');
   await race.waitForFunction(() => Number(document.querySelector('#speed').textContent) > 8);
   await race.keyboard.up('w');

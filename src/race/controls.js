@@ -27,7 +27,7 @@ export function controls() {
   }
   addEventListener('keydown', e => {
     const action = bindings[e.code];
-    if (!action || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (document.querySelector('dialog[open]') || !action || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     held.set(e.code, action);
     update();

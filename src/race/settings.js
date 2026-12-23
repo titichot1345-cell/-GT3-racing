@@ -1,0 +1,51 @@
+import { defaults } from '../audio/telemetry.js';
+import { presets } from './performance.js';
+
+export function settings(onChange, sound) {
+  const el = id => document.getElementById(id);
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem('gt3-6')); } catch { /* storage can be blocked */ }
+  const mix = { ...defaults };
+  const value = { mix, quality: Object.hasOwn(presets, saved?.quality) ? saved.quality : 'auto',
+    stats: saved?.stats === true };
+  function update(changed) {
+    try { localStorage.setItem('gt3-6', JSON.stringify(value)); } catch { /* optional */ }
+    el('metrics').hidden = !value.stats;
+    onChange(changed);
+  }
+  for (const name of Object.keys(mix)) {
+    const range = el(name);
+    if (saved?.mix?.[name] >= 0 && saved.mix[name] <= 1) mix[name] = Number(saved.mix[name]);
+    range.value = Math.round(100 * mix[name]);
+    range.nextElementSibling.textContent = range.value;
+    range.oninput = () => {
+      range.nextElementSibling.textContent = range.value;
+      mix[name] = range.valueAsNumber / 100;
+      update(false);
+    };
+  }
+  el('quality').value = value.quality;
+  el('quality').onchange = e => {
+    value.quality = e.target.value;
+    update(true);
+  };
+  el('stats').checked = value.stats;
+  el('metrics').hidden = !value.stats;
+  el('stats').onchange = e => {
+    value.stats = e.target.checked;
+    update(false);
+  };
+  el('wav').onchange = async e => {
+    const files = [...e.target.files];
+    if (!files.length) return;
+    try {
+      const total = await sound.importSamples(files);
+      el('sampleStatus').textContent = 'พร้อมใช้ ' + total + ' คลิป';
+    } catch (error) {
+      el('sampleStatus').textContent = error.message;
+    }
+    e.target.value = '';
+  };
+  el('options').onclick = el('tune').onclick = () => el('panel').showModal();
+  return value;
+}

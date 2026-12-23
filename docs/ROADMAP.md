@@ -3,8 +3,8 @@
 2. Phase 2 — Four-wheel tyre physics: independent wheel rotation, contact slip and forces, combined grip, yaw dynamics, static axle loads plus downforce, and live per-wheel telemetry. Merged via PR #2 into `phase-1-foundation` at `0aee91f1`.
 3. Phase 3 — [Suspension and dynamic load transfer](SUSPENSION.md). Four independent spring/damper reactions, pitch, roll, constrained heave, per-wheel bump pads and live travel telemetry. Merged via PR #3 into `phase-1-foundation` at `e7665654`.
 4. Phase 4 — [Powertrain and driver aids](POWERTRAIN.md). Crank inertia, clutch, limited-slip rear differential, ABS, TC, a tyre force curve and dry/wet/split grip profiles merged via PR #4 at `f7ab8dd4`. Settings are tuned against simulator tests. Measured car calibration remains open.
-5. Phase 5 — [Sprint race](SPRINT.md). Original practice circuit, local GLB packs, driving assist, AI opponents, simplified contact and a timed one-lap finish for review.
-6. Web Audio and physical-device mobile optimization.
+5. Phase 5 — [Sprint race](SPRINT.md). Original practice circuit, local GLB packs, driving assist, AI opponents, simplified contact and a timed one-lap finish merged via PR #5 at `11b3fd3a`.
+6. Phase 6 — [Race audio and performance](AUDIO.md). Three engine profiles, optional local recordings, stereo rivals and surface audio, graphics presets and live telemetry for review. Physical-device validation remains open.
 7. CI, build, deploy, release, security, backup and AI review after compatibility and quota checks.
 
 The physics lab remains available alongside the sprint. Three.js is bundled into dist/ from a version-locked npm dependency; no runtime CDN is required. Real mobile hardware validation and real-car model calibration remain pending. Future stages are proposals, not activated features.

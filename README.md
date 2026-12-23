@@ -1,6 +1,14 @@
 # GT3 Racing
 A new, original web-native GT3-inspired racing simulator. Three.js r180 / WebGL 2 handles rendering; JavaScript implements the simulation independently. No legacy game code or proprietary game engine.
 
+## Phase 6 — Race audio and performance
+
+In the sprint garage, **ลองเสียง** previews the selected engine. The three synthesized profiles use a nine-second launch, upshift and braking sequence. Open **ตั้งค่า** for a four-channel mixer, local WAV or `.gt3audio` import, graphics settings and the performance display. The repository distributes code only for the vehicle and recording imports.
+
+With a flat-six onboard pack loaded, Porsche and practice cars 02 and 03 use recorded sounds for low-speed running, acceleration, overrun and gear changes. **ONBOARD** identifies these cars. Their 33.5-second preview runs through all six gears and back down. During a race, the same sampler follows the actual simulation.
+
+See [audio, graphics and device checks](docs/AUDIO.md) for the signal path, onboard pack format, WAV naming convention, automated checks and physical-device test plan.
+
 ## Phase 5 — Sprint race
 
 After building and serving the app, open [the race](http://127.0.0.1:8000/race.html) or select **GT3 • Race** in the lab. The included Club Circuit runs offline with four procedural cars. The Thai race screen also accepts a local GLB pack. Select **เปิดชุด GLB** and pick one course and up to four vehicles together. See the [pack format and limitations](docs/SPRINT.md).
