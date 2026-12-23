@@ -1,1 +1,17 @@
-*{box-sizing:border-box}body{margin:0;background:#101820;color:#fff;font-family:system-ui,sans-serif}canvas{display:block;width:100vw;height:100dvh}main{position:absolute;top:1rem;left:1rem;pointer-events:none}h1{margin:0;font-size:clamp(1.5rem,5vw,3rem)}
+* { box-sizing: border-box; }
+body { margin: 0; background: #101820; color: #fff; font-family: system-ui, sans-serif; overflow: hidden; }
+canvas { display: block; width: 100vw; height: 100dvh; }
+main { position: absolute; top: max(1rem, env(safe-area-inset-top)); left: max(1rem, env(safe-area-inset-left)); pointer-events: none; }
+h1 { margin: 0; font-size: clamp(1.5rem, 5vw, 2.6rem); }
+#status { color: #b8c4ce; margin: .3rem 0 .8rem; font-size: .8rem; }
+.telemetry { display: flex; gap: 1rem; background: #101820d9; border: 1px solid #53606c; padding: .75rem; border-radius: .5rem; font-variant-numeric: tabular-nums; }
+.telemetry strong { font-size: 1.5rem; }
+.telemetry small { color: #acbac7; }
+#controls { position: absolute; bottom: max(1rem, env(safe-area-inset-bottom)); left: max(.7rem, env(safe-area-inset-left)); right: max(.7rem, env(safe-area-inset-right)); display: flex; justify-content: space-between; align-items: end; gap: .5rem; }
+.steering, .pedals { display: flex; gap: .4rem; }
+button { cursor: pointer; border: 1px solid #7d8d99; border-radius: .7rem; background: #19232ddd; color: white; padding: .6rem; min-width: 3rem; height: 3.7rem; font-size: .85rem; font-weight: 700; touch-action: none; user-select: none; }
+button:active { background: #657a8b; }
+button[data-control="throttle"] { border-color: #5ab58b; color: #b8ffd9; }
+button[data-control="brake"] { border-color: #e36d6d; color: #ffc2c2; }
+button.reset { height: 2.8rem; font-size: .7rem; }
+@media (max-width: 380px) { button { min-width: 2.7rem; padding: .4rem; } .telemetry { gap: .5rem; } }

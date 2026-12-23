@@ -1,0 +1,31 @@
+export function createControls(root, onReset) {
+  const keys = new Set();
+  const pointers = new Map();
+  const keyMap = { ArrowUp: 'throttle', KeyW: 'throttle', ArrowDown: 'brake',
+    KeyS: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+  const clear = () => { keys.clear(); pointers.clear(); };
+  window.addEventListener('keydown', event => {
+    if (keyMap[event.code]) { event.preventDefault(); keys.add(event.code); }
+    if (event.code === 'KeyR' && !event.repeat) onReset();
+  });
+  window.addEventListener('keyup', event => keys.delete(event.code));
+  window.addEventListener('blur', clear);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
+  for (const button of root.querySelectorAll('[data-control]')) {
+    const action = button.dataset.control;
+    button.addEventListener('pointerdown', event => {
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      pointers.set(event.pointerId, action);
+    });
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      button.addEventListener(name, event => pointers.delete(event.pointerId));
+    }
+  }
+  root.querySelector('[data-reset]').addEventListener('click', () => { clear(); onReset(); });
+  function active(action) {
+    return [...keys].some(key => keyMap[key] === action) || [...pointers.values()].includes(action);
+  }
+  return { read: () => ({ throttle: Number(active('throttle')), brake: Number(active('brake')),
+    steer: Number(active('right')) - Number(active('left')) }) };
+}

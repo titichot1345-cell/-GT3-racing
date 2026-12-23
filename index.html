@@ -1,1 +1,23 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GT3 Racing</title><link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script></head><body><canvas id="track" aria-label="Game rendering surface"></canvas><main><h1>GT3 Racing</h1><p id="status" role="status">Initializing renderer…</p></main><script type="module" src="main.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GT3 Racing | Vehicle Physics Lab</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
+</head>
+<body>
+  <canvas id="track" aria-label="3D vehicle physics testing surface"></canvas>
+  <main>
+    <h1>GT3 Racing</h1><p id="status" role="status">Initializing renderer…</p>
+    <div class="telemetry"><div><strong id="speed">0</strong><small> km/h</small></div><div><strong id="gear">1</strong><small> gear</small></div><div><strong id="rpm">1000</strong><small> rpm</small></div></div>
+  </main>
+  <section id="controls" aria-label="Driving controls">
+    <div class="steering"><button data-control="left" aria-label="Steer left">◀</button><button data-control="right" aria-label="Steer right">▶</button></div>
+    <button data-reset class="reset">RESET</button>
+    <div class="pedals"><button data-control="brake">BRAKE</button><button data-control="throttle">GAS</button></div>
+  </section>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
