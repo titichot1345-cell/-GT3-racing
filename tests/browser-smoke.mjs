@@ -291,6 +291,8 @@ try {
   await race.waitForFunction(() => document.querySelector('#listening').textContent.includes('FLAT 6'));
   await race.waitForFunction(() => /AudioWorklet|Web Audio PCM/.test(document.querySelector('#audioStatus').textContent));
   await race.locator('#options').tap();
+  assert.equal(await race.locator('#light').inputValue(), 'day');
+  await race.locator('#light').selectOption('sunset');
   await race.locator('#volume').fill('42');
   await race.locator('#quality').selectOption('low');
   await race.locator('#stats').check();
@@ -324,6 +326,15 @@ try {
   await race.locator('#start').tap();
   await race.waitForFunction(() => document.querySelector('#rank').textContent.includes('/ 4'));
   console.log('PASS solo test, retry and return to a four-car grid');
+  await race.reload();
+  await race.locator('#garage').waitFor({ state: 'visible' });
+  await race.locator('#options').tap();
+  assert.equal(await race.locator('#light').inputValue(), 'sunset');
+  await race.locator('#light').selectOption('overcast');
+  await race.locator('#quality').selectOption('medium');
+  await race.locator('#done').tap();
+  await race.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+  console.log('PASS lighting selection, persistence and restoration of the shadow pass');
   assert.deepEqual(sprint.errors, []);
   assert.deepEqual(sprint.external, []);
   await sprint.context.close();

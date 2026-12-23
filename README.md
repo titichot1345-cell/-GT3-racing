@@ -1,6 +1,12 @@
 # GT3 Racing
 A new, original web-native GT3-inspired racing simulator. Three.js r180 / WebGL 2 handles rendering; JavaScript implements the simulation independently. No legacy game code or proprietary game engine.
 
+## Phase 8 — Track lighting and car shadows
+
+Open **ตั้งค่า → แสงสนาม** to choose daylight (กลางวัน), sunset (แสงเย็น) or overcast (เมฆครึ้ม). The selection persists locally. Lighting changes the sky, haze, surface tint and shadow direction while leaving grip and lap timing unchanged.
+
+Paint, glass, rubber and trim respond differently to light. Reflections sample a generated panorama, so passing cars and actual track buildings do not appear in the reflections. Nearby cars cast shadows on a local plane aligned with the road. Changes in elevation can make those shadows less accurate over crests. Low graphics and render scales below 75% keep contact shadows under the body and wheels while disabling the shadow map and panorama reflections.
+
 ## Phase 7 — Vehicle-specific physics
 
 On the race screen, select a car and tap the specification strip below its name. The sheet plots the same torque and power curves used by the simulator. Tap **ลองขับเดี่ยว** to drive a one-lap solo test or close the sheet and choose **เริ่มแข่ง** for the field. The HUD displays crank RPM and a shift warning. Retry keeps the current mode.

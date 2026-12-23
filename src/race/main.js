@@ -31,7 +31,7 @@ if (window.GT3_ONBOARD) {
 const monitor = createMonitor(matchMedia('(pointer: coarse)').matches);
 const options = settings(changed => {
   if (view && changed) {
-    view.configure(monitor.configure(options.quality));
+    view.configure(monitor.configure(options.quality), options.light);
     dirty = true;
   }
 }, sound);
@@ -141,7 +141,7 @@ async function load(files) {
     view?.dispose();
     pack = next;
     view = createView(el('world'), pack);
-    view.configure(monitor.configure(options.quality, performance.now() - began));
+    view.configure(monitor.configure(options.quality, performance.now() - began), options.light);
     paintMap = minimap(pack.course);
     selected = 0;
     el('name').textContent = pack.title === 'Spa-1992-Mobile' ? 'Spa-Francorchamps' : pack.title;

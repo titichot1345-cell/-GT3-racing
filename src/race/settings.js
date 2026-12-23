@@ -1,4 +1,5 @@
 import { defaults } from '../audio/telemetry.js';
+import { lighting } from './lighting.js';
 import { presets } from './performance.js';
 
 export function settings(onChange, sound) {
@@ -7,6 +8,7 @@ export function settings(onChange, sound) {
   try { saved = JSON.parse(localStorage.getItem('gt3-6')); } catch { /* storage can be blocked */ }
   const mix = { ...defaults };
   const value = { mix, quality: Object.hasOwn(presets, saved?.quality) ? saved.quality : 'auto',
+    light: Object.hasOwn(lighting, saved?.light) ? saved.light : 'day',
     stats: saved?.stats === true };
   function update(changed) {
     try { localStorage.setItem('gt3-6', JSON.stringify(value)); } catch { /* optional */ }
@@ -24,6 +26,11 @@ export function settings(onChange, sound) {
       update(false);
     };
   }
+  el('light').value = value.light;
+  el('light').onchange = e => {
+    value.light = e.target.value;
+    update(true);
+  };
   el('quality').value = value.quality;
   el('quality').onchange = e => {
     value.quality = e.target.value;

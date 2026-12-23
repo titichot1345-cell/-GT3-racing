@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createLighting } from './lighting.js';
 import { carLevels, textureManager } from './detail.js';
 
 function addStripe(scene, course) {
@@ -16,16 +17,33 @@ function addStripe(scene, course) {
   scene.add(blocks);
 }
 
-function shadowMap() {
+// Draw one static contact texture per car, including each real wheel pivot.
+// The dynamic sun shadow is a separate pass on medium and high settings.
+function contactPad(model) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  const width = 3.7, length = model.title?.includes('Formula') ? 7.5 : 6.85;
+  canvas.width = 128;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d');
-  const gradient = ctx.createRadialGradient(64, 64, 24, 64, 64, 64);
-  gradient.addColorStop(0, '#04070bd9');
-  gradient.addColorStop(1, '#04070b00');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(canvas);
+  ctx.translate(64, 128);
+  ctx.scale(128 / width, 256 / length);
+  function patch(x, z, rx, rz, opacity) {
+    ctx.save();
+    ctx.translate(x, z);
+    ctx.scale(rx, rz);
+    const gradient = ctx.createRadialGradient(0, 0, .29, 0, 0, 1);
+    gradient.addColorStop(0, 'rgba(3,6,10,' + opacity + ')');
+    gradient.addColorStop(1, 'rgba(3,6,10,0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+  }
+  patch(0, 0, 1.54, length * .46, .82);
+  for (const { pivot } of Object.values(model.wheelVisuals)) {
+    patch(pivot.position.x, pivot.position.z, .42, .58, .91);
+  }
+  return new THREE.Mesh(new THREE.PlaneGeometry(width, length),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false }));
 }
 
 export function createView(canvas, pack) {
@@ -38,33 +56,16 @@ export function createView(canvas, pack) {
   let quality, scale, targetBuffer;
   const camera = new THREE.PerspectiveCamera(57, 1, .18, 1400);
   const scene = new THREE.Scene();
-  const sky = document.createElement('canvas');
-  sky.width = 2;
-  sky.height = 256;
-  const ctx = sky.getContext('2d');
-  const gradient = ctx.createLinearGradient(0, 0, 0, 256);
-  gradient.addColorStop(0, '#679dce');
-  gradient.addColorStop(.55, '#e2ecf4');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 2, 256);
-  scene.background = new THREE.CanvasTexture(sky);
-  scene.background.colorSpace = THREE.SRGBColorSpace;
-  scene.fog = new THREE.FogExp2(0xe2ecf4, .00255);
-  scene.add(pack.track, new THREE.HemisphereLight(0xfffaff, 0xc7ced9, 2.1));
-  const sun = new THREE.DirectionalLight(0xffefdb, 2.5);
-  sun.position.set(-10, 17, 6);
-  scene.add(sun);
+  scene.add(pack.track);
+  const lights = createLighting(scene, renderer, pack);
+  let lightName;
   addStripe(scene, pack.course);
-  const shadow = shadowMap();
   for (const model of pack.fleet) {
     const { car } = model;
     model.levels = carLevels(car);
     scene.add(car, ...model.levels);
     if (car.userData.kind === 'vehicle') {
-      const pad = new THREE.Mesh(new THREE.PlaneGeometry(3.7, 6.85),
-        new THREE.MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false }));
-      pad.rotation.x = -Math.PI / 2;
-      pad.position.y = .04;
+      const pad = contactPad(model);
       model.pad = pad;
       scene.add(pad);
     }
@@ -72,7 +73,7 @@ export function createView(canvas, pack) {
   const textures = textureManager(scene);
   function resize() {
     camera.far = scale < .75 ? 410 : quality.horizon;
-    scene.fog.density = 2.28 / camera.far;
+    lights.configure(lightName, quality, scale);
     camera.aspect = innerWidth / innerHeight;
     camera.fov = camera.aspect < .8 ? 70 : 56;
     camera.updateProjectionMatrix();
@@ -89,7 +90,8 @@ export function createView(canvas, pack) {
       quad.material.map = targetBuffer.texture;
     }
   }
-  function configure(config) {
+  function configure(config, name) {
+    lightName = name;
     quality = config;
 
     textures(config.texture);
@@ -123,7 +125,7 @@ export function createView(canvas, pack) {
       car.rotation.set(p.pitch, -(i ? p.heading : state.heading), p.roll, 'YXZ');
       if (pad?.visible) {
         pad.position.copy(car.position);
-        pad.position.y += .042;
+        pad.position.y += .012;
         pad.quaternion.copy(car.quaternion);
         pad.rotateX(-Math.PI / 2);
       }
@@ -140,10 +142,11 @@ export function createView(canvas, pack) {
       }
     });
     const car = models[0].car;
+    lights.follow(car);
     const portrait = camera.aspect < .8;
     if (garage) {
       const zoom = portrait ? Math.max(.96, .63 / camera.aspect) : Math.max(.78, .69 / camera.aspect);
-      camera.position.set(4.3, 1.9, -5.8).multiplyScalar(zoom);
+      camera.position.set(4.3, 1.7, -5.8).multiplyScalar(zoom);
       target.set(0, portrait ? .52 : .6, 0);
     } else {
       camera.position.set(0, far ? 4 : 2.35, far ? 9.6 : 6.9);
@@ -170,6 +173,7 @@ export function createView(canvas, pack) {
       o.material?.map?.dispose();
       o.material?.dispose();
     });
+    lights.dispose();
     scene.background.dispose();
     targetBuffer?.dispose();
     quad.geometry.dispose();
