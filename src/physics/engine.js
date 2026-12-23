@@ -1,5 +1,6 @@
 import { CAR as FOUNDATION_CAR, STEP } from './phase1-reference.js';
 import { TYRE, contactPatch, integrateWheel } from './tyre.js';
+import { SUSPENSION, createCorner, createSuspension, advancePad, solveLoads, advanceBody } from './suspension.js';
 
 // The approved Phase 1 SI parameters and 120 Hz public clock are retained.
 // New geometry/inertia/tyre numbers are illustrative assumptions only.
@@ -33,9 +34,8 @@ const normInput = input => {
 function staticAxleShare(wheel) {
   return wheel.front ? 1 - CAR.rearLoadFraction : CAR.rearLoadFraction;
 }
-function normalLoad(wheel, downforce) {
-  const aeroFraction = wheel.front ? CAR.aeroFrontFraction : 1 - CAR.aeroFrontFraction;
-  return (CAR.mass * CAR.gravity * staticAxleShare(wheel) + downforce * aeroFraction) / 2;
+function preload(wheel) {
+  return CAR.mass * CAR.gravity * staticAxleShare(wheel) / 2;
 }
 function initialState() {
   return { x: 0, z: 0, vx: 0, vz: 0, heading: 0, yawRate: 0, speed: 0,
@@ -44,11 +44,12 @@ function initialState() {
     brakeRequest: 0, brakeForce: 0, driveForce: 0, rollingResistance: 0,
     netForceX: 0, netForceZ: 0, tireForceForward: 0, tireForceRight: 0,
     yawMoment: 0, stopCorrection: false, distance: 0, steps: 0, nextShiftStep: 0,
-    wheels: WHEEL_LAYOUT.map(w => ({ ...w, normalLoad: normalLoad(w, 0),
+    suspension: createSuspension(),
+    wheels: WHEEL_LAYOUT.map(w => ({ ...w, ...createCorner(w.front, preload(w)),
       // Balance the front/rear linear yaw moments for equal small slip angles.
       corneringStiffness: TYRE.corneringStiffness * 2 * staticAxleShare(w),
       omega: 0, angle: 0, steerAngle: 0, slipRatio: 0, slipAngle: 0, fx: 0, fy: 0,
-      gripLimit: CAR.grip * normalLoad(w, 0), utilization: 0, longitudinalSpeed: 0,
+      gripLimit: CAR.grip * preload(w), utilization: 0, longitudinalSpeed: 0,
       lateralSpeed: 0, driveTorque: 0, brakeTorqueRequested: 0, brakeTorqueApplied: 0 })) };
 }
 function engineRPM(omega, gear) {
@@ -81,7 +82,7 @@ function bodyVelocity(s) {
   return { u: sin * s.vx - cos * s.vz, v: cos * s.vx + sin * s.vz, sin, cos };
 }
 // Planar rigid chassis with individual wheel slip, wheel spin and yaw moment.
-// Static axle loads + aero only; suspension/load transfer and ABS/TC are later work.
+// Spring and damper reactions set each tyre's friction budget every substep.
 export function createPhysics() {
   const state = initialState();
   let accumulator = 0;
@@ -110,7 +111,10 @@ export function createPhysics() {
     let sumForward = 0, sumRight = 0, yawMoment = 0;
     let driveForce = 0, brakeForce = 0;
     for (const w of state.wheels) {
-      w.normalLoad = normalLoad(w, state.downforce);
+      if (w.padTime > 0) advancePad(w, DT);
+    }
+    solveLoads(state.suspension, state.wheels, CAR.mass * CAR.gravity + state.downforce);
+    for (const w of state.wheels) {
       w.steerAngle = w.front ? state.steerAngle : 0;
       const c = Math.cos(w.steerAngle), t = Math.sin(w.steerAngle);
       const pointU = u - state.yawRate * w.lateral;
@@ -138,6 +142,10 @@ export function createPhysics() {
     state.yawMoment = yawMoment;
     state.driveForce = driveForce;
     state.brakeForce = brakeForce;
+    // Rolling resistance acts at the road. Drag acts through the CG.
+    const rolling = speed > 0 ? state.rollingResistance / speed : 0;
+    advanceBody(state.suspension, state.wheels, sumForward - rolling * u, sumRight - rolling * v,
+      state.downforce, CAR.aeroFrontFraction, DT);
     const resistance = state.drag + state.rollingResistance;
     const fx = sin * sumForward + cos * sumRight - (speed > 0 ? resistance * state.vx / speed : 0);
     const fz = -cos * sumForward + sin * sumRight - (speed > 0 ? resistance * state.vz / speed : 0);
@@ -183,6 +191,12 @@ export function createPhysics() {
   }
   return {
     state,
+    bump(id) {
+      const wheel = state.wheels.find(w => w.id === id);
+      if (!wheel || wheel.padTime > 0) return false;
+      wheel.padTime = SUSPENSION.padDuration;
+      return true;
+    },
     reset() { Object.assign(state, initialState()); accumulator = 0; },
     advance(seconds, input = {}) {
       const controls = normInput(input);

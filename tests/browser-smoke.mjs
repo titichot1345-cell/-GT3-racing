@@ -12,12 +12,37 @@ async function checkLayout(page) {
     const separated = rects.every((a, i) => rects.slice(i + 1).every(b =>
       a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom));
     const speed = document.querySelector('#speed').getBoundingClientRect();
+    const panel = document.querySelector('#tyre-panel').getBoundingClientRect();
+    const targets = [...document.querySelectorAll('[data-bump]')];
+    const accessible = targets.length === 4 && targets.every(button => {
+      const r = button.getBoundingClientRect();
+      return r.width >= 24 && r.height >= 24 && r.left >= panel.left && r.bottom <= panel.bottom &&
+        document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === button;
+    });
     return { fits: fits && document.documentElement.scrollWidth <= innerWidth,
-      separated, speedWidth: speed.width };
+      accessible, separated, speedWidth: speed.width };
   });
   assert.ok(result.fits, 'HUD, tyre panel and driving controls must fit the viewport');
   assert.ok(result.separated, 'HUD, tyre panel and driving controls must not overlap');
+  assert.ok(result.accessible, 'all four bump controls must be usable');
   return result.speedWidth;
+}
+
+async function checkPad(page, touch) {
+  const button = page.getByRole('button', { name: 'Bump front right wheel' });
+  if (touch) await button.tap();
+  else await button.click();
+  await page.waitForFunction(() => {
+    const row = document.querySelector('[data-wheel="FR"]');
+    return row.classList.contains('cycling') && Number(row.querySelector('[data-field="travel"]').textContent) > 0 &&
+      parseFloat(document.querySelector('#pitch').textContent) > 0 && parseFloat(document.querySelector('#roll').textContent) > 0;
+  });
+  await checkLayout(page);
+  if (touch) await page.getByRole('button', { name: 'RESET' }).tap();
+  else await page.keyboard.press('r');
+  await page.waitForFunction(() => !document.querySelector('.cycling') &&
+    [...document.querySelectorAll('[data-field="travel"], #pitch, #roll')].every(c => parseFloat(c.textContent) === 0));
+  assert.equal(Number(await page.locator('#speed').textContent()), 0);
 }
 
 // Compare actual pixels at a fixed chassis pose. Each near-side wheel must
@@ -57,13 +82,24 @@ async function checkWheelVisibility(page) {
           wheel.angle = 0;
         }
       }
+      const level = read('Right');
+      for (const key of ['pitch', 'roll', 'heave']) {
+        state.suspension[key] = .015;
+        counts[key] = changed(level, read('Right'));
+        state.suspension[key] = 0;
+      }
+      state.wheels[1].padHeight = .03;
+      counts.pad = changed(level, read('Right'));
       return counts;
     } finally { canvas.remove(); }
   });
   for (const id of ['FL', 'FR', 'RL', 'RR']) {
     assert.ok(result[id] > 5, id + ' wheel spin is hidden in its inspection view');
   }
-  console.log('Changed pixels per wheel', result);
+  for (const key of ['pitch', 'roll', 'heave', 'pad']) {
+    assert.ok(result[key] > 5, key + ' motion must affect rendered pixels');
+  }
+  console.log('Changed pixels per isolated motion', result);
 }
 
 const server = createLocalServer().listen(0, '127.0.0.1');
@@ -98,6 +134,7 @@ try {
   }
   const desktop = await openLab({ viewport: { width: 960, height: 640 } });
   const d = desktop.page;
+  await checkPad(d, false);
   assert.match(await d.locator('#camera').textContent(), /Right/);
   await d.keyboard.press('c');
   assert.match(await d.locator('#camera').textContent(), /Rear/);
@@ -122,10 +159,11 @@ try {
   assert.deepEqual(desktop.errors, []);
   assert.deepEqual(desktop.external, []);
   await desktop.context.close();
-  console.log('PASS desktop WebGL 2, keyboard acceleration, braking and reset; no external requests');
+  console.log('PASS desktop WebGL 2, bump pad, keyboard acceleration, braking and reset; no external requests');
 
   const mobile = await openLab({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   const m = mobile.page;
+  await checkPad(m, true);
   await m.locator('#camera').tap();
   assert.match(await m.locator('#camera').textContent(), /Rear/);
   const cdp = await mobile.context.newCDPSession(m);
@@ -143,7 +181,7 @@ try {
   assert.deepEqual(mobile.errors, []);
   assert.deepEqual(mobile.external, []);
   await mobile.context.close();
-  console.log('PASS mobile-emulated WebGL 2, simultaneous touch and reset; no external requests');
+  console.log('PASS mobile-emulated WebGL 2, bump pad, simultaneous touch and reset; no external requests');
   const landscape = await openLab({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   assert.deepEqual(landscape.errors, []);
   assert.deepEqual(landscape.external, []);
@@ -154,20 +192,26 @@ try {
   const c = compact.page;
   const width = await checkLayout(c);
   await checkWheelVisibility(c);
+  for (const [w, h] of [[320, 480], [480, 421], [320, 320], [480, 320]]) {
+    await c.setViewportSize({ width: w, height: h });
+    await checkLayout(c);
+  }
   await c.keyboard.down('w');
   for (const kmh of [10, 100]) {
     await c.waitForFunction(limit => Number(document.querySelector('#speed').textContent) >= limit, kmh);
     assert.equal(await checkLayout(c), width, 'reserve three digits of speed even when stationary');
   }
+  await c.waitForFunction(() => parseFloat(document.querySelector('#pitch').textContent) > 0);
   await c.keyboard.up('w');
   await c.keyboard.down('s');
   await c.waitForFunction(() => [...document.querySelectorAll('[data-field="slip"]')].some(el => Number(el.textContent) < -1));
   await checkLayout(c);
+  await c.waitForFunction(() => parseFloat(document.querySelector('#pitch').textContent) < 0);
   await c.keyboard.up('s');
   assert.deepEqual(compact.errors, []);
   assert.deepEqual(compact.external, []);
   await compact.context.close();
-  console.log('PASS compact 480x320, individual wheel visibility, moving HUD and braking; no external requests');
+  console.log('PASS compact layouts, body and wheel motion, moving HUD and braking; no external requests');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

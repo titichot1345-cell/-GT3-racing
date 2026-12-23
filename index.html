@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>GT3 Racing | Four-Wheel Tyre Lab</title>
+  <title>GT3 Racing | Suspension Lab</title>
   <link rel="stylesheet" href="style.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
@@ -18,15 +18,38 @@
       <p id="status" role="status">Initializing renderer…</p>
       <div class="telemetry"><div><strong id="speed">0</strong><small> km/h</small></div><div><strong id="gear">1</strong><small> gear</small></div><div><strong id="rpm">1000</strong><small> rpm</small></div></div>
     </main>
-    <section id="tyre-panel" aria-label="Four-wheel tyre telemetry">
-      <h2>TYRES</h2>
+    <section id="tyre-panel" aria-label="Suspension and tyre telemetry">
+      <header>
+        <h2>CHASSIS</h2>
+        <span>Pitch <b id="pitch">0.00°</b></span>
+        <span>Roll <b id="roll">0.00°</b></span>
+      </header>
       <table>
-        <thead><tr><th>Wheel</th><th>Load N</th><th>Slip %</th><th>Angle °</th><th>Grip %</th></tr></thead>
+        <thead><tr>
+          <th>Bump</th><th>Load N</th><th title="Suspension travel from static ride height">Travel mm</th>
+          <th>Slip %</th><th>Angle °</th><th>Grip %</th>
+        </tr></thead>
         <tbody>
-          <tr data-wheel="FL"><th scope="row">FL</th><td data-field="load">—</td><td data-field="slip">—</td><td data-field="angle">—</td><td data-field="grip">—</td></tr>
-          <tr data-wheel="FR"><th scope="row">FR</th><td data-field="load">—</td><td data-field="slip">—</td><td data-field="angle">—</td><td data-field="grip">—</td></tr>
-          <tr data-wheel="RL"><th scope="row">RL</th><td data-field="load">—</td><td data-field="slip">—</td><td data-field="angle">—</td><td data-field="grip">—</td></tr>
-          <tr data-wheel="RR"><th scope="row">RR</th><td data-field="load">—</td><td data-field="slip">—</td><td data-field="angle">—</td><td data-field="grip">—</td></tr>
+          <tr data-wheel="FL">
+            <th scope="row"><button type="button" data-bump="FL" aria-label="Bump front left wheel" disabled>FL</button></th>
+            <td data-field="load">—</td><td data-field="travel">—</td>
+            <td data-field="slip">—</td><td data-field="angle">—</td><td data-field="grip">—</td>
+          </tr>
+          <tr data-wheel="FR">
+            <th scope="row"><button type="button" data-bump="FR" aria-label="Bump front right wheel" disabled>FR</button></th>
+            <td data-field="load">—</td><td data-field="travel">—</td>
+            <td data-field="slip">—</td><td data-field="angle">—</td><td data-field="grip">—</td>
+          </tr>
+          <tr data-wheel="RL">
+            <th scope="row"><button type="button" data-bump="RL" aria-label="Bump rear left wheel" disabled>RL</button></th>
+            <td data-field="load">—</td><td data-field="travel">—</td>
+            <td data-field="slip">—</td><td data-field="angle">—</td><td data-field="grip">—</td>
+          </tr>
+          <tr data-wheel="RR">
+            <th scope="row"><button type="button" data-bump="RR" aria-label="Bump rear right wheel" disabled>RR</button></th>
+            <td data-field="load">—</td><td data-field="travel">—</td>
+            <td data-field="slip">—</td><td data-field="angle">—</td><td data-field="grip">—</td>
+          </tr>
         </tbody>
       </table>
     </section>

@@ -23,7 +23,7 @@ test('build bundles exact local Three.js modules and license; local HTTP works',
     await once(server, 'listening');
     const url = 'http://127.0.0.1:' + server.address().port;
     for (const file of ['/', '/main.js', '/src/physics/engine.js', '/src/physics/tyre.js',
-      '/src/physics/phase1-reference.js', '/src/renderer/webgl.js', '/src/renderer/vehicle.js',
+      '/src/physics/suspension.js', '/src/physics/phase1-reference.js', '/src/renderer/webgl.js', '/src/renderer/vehicle.js',
       '/vendor/three.module.min.js', '/vendor/three.core.min.js']) {
       const res = await fetch(url + file);
       assert.equal(res.status, 200, file); assert.ok((await res.arrayBuffer()).byteLength > 0);
