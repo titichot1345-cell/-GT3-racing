@@ -1,5 +1,5 @@
 import { CAR as FOUNDATION_CAR, STEP } from './phase1-reference.js';
-import { contactPatch, integrateWheel } from './tyre.js';
+import { TYRE, contactPatch, integrateWheel } from './tyre.js';
 
 // The approved Phase 1 SI parameters and 120 Hz public clock are retained.
 // New geometry/inertia/tyre numbers are illustrative assumptions only.
@@ -12,6 +12,7 @@ export const CAR = Object.freeze({
   yawInertia: 2100,       // kg m^2
   aeroFrontFraction: .50,
   brakeFrontFraction: .60,
+  shiftHoldSeconds: .25,
   stopSpeed: .045         // m/s; settling threshold, not actual tyre stiction
 });
 const DT = STEP / SUBSTEPS;
@@ -29,10 +30,12 @@ const normInput = input => {
   const u = input && typeof input === 'object' ? input : {};
   return { throttle: clamp(u.throttle, 0, 1), brake: clamp(u.brake, 0, 1), steer: clamp(u.steer, -1, 1) };
 };
+function staticAxleShare(wheel) {
+  return wheel.front ? 1 - CAR.rearLoadFraction : CAR.rearLoadFraction;
+}
 function normalLoad(wheel, downforce) {
-  const staticFraction = wheel.front ? 1 - CAR.rearLoadFraction : CAR.rearLoadFraction;
   const aeroFraction = wheel.front ? CAR.aeroFrontFraction : 1 - CAR.aeroFrontFraction;
-  return (CAR.mass * CAR.gravity * staticFraction + downforce * aeroFraction) / 2;
+  return (CAR.mass * CAR.gravity * staticAxleShare(wheel) + downforce * aeroFraction) / 2;
 }
 function initialState() {
   return { x: 0, z: 0, vx: 0, vz: 0, heading: 0, yawRate: 0, speed: 0,
@@ -40,15 +43,34 @@ function initialState() {
     accel: 0, lateralAccel: 0, longitudinalAccel: 0, drag: 0, downforce: 0,
     brakeRequest: 0, brakeForce: 0, driveForce: 0, rollingResistance: 0,
     netForceX: 0, netForceZ: 0, tireForceForward: 0, tireForceRight: 0,
-    yawMoment: 0, stopCorrection: false, distance: 0, steps: 0,
+    yawMoment: 0, stopCorrection: false, distance: 0, steps: 0, nextShiftStep: 0,
     wheels: WHEEL_LAYOUT.map(w => ({ ...w, normalLoad: normalLoad(w, 0),
+      // Balance the front/rear linear yaw moments for equal small slip angles.
+      corneringStiffness: TYRE.corneringStiffness * 2 * staticAxleShare(w),
       omega: 0, angle: 0, steerAngle: 0, slipRatio: 0, slipAngle: 0, fx: 0, fy: 0,
       gripLimit: CAR.grip * normalLoad(w, 0), utilization: 0, longitudinalSpeed: 0,
       lateralSpeed: 0, driveTorque: 0, brakeTorqueRequested: 0, brakeTorqueApplied: 0 })) };
 }
-function drivenRPM(state, gear) {
-  const drivenRad = (Math.max(0, state.wheels[2].omega) + Math.max(0, state.wheels[3].omega)) / 2;
-  return drivenRad * 60 / (2 * Math.PI) * CAR.ratios[gear - 1] * CAR.finalDrive;
+function engineRPM(omega, gear) {
+  return omega * 60 / (2 * Math.PI) * CAR.ratios[gear - 1] * CAR.finalDrive;
+}
+function drivenOmega(state) {
+  return (Math.max(0, state.wheels[2].omega) + Math.max(0, state.wheels[3].omega)) / 2;
+}
+// Shift by forward road speed so wheelspin and brake lock cannot drive the
+// schedule. Check actual wheel speed before engaging a lower gear, too.
+function updateGear(state, brake) {
+  if (state.steps < state.nextShiftStep) return;
+  const { gear } = state;
+  const roadOmega = Math.max(0, state.longitudinalSpeed) / CAR.wheelRadius;
+  const shiftRPM = engineRPM(roadOmega, gear);
+  if (!brake && gear < CAR.ratios.length && shiftRPM > CAR.shiftUpRPM) {
+    state.gear++;
+  } else if (gear > 1 && shiftRPM < CAR.shiftDownRPM &&
+    engineRPM(Math.max(roadOmega, drivenOmega(state)), gear - 1) < CAR.shiftUpRPM - 300) {
+    state.gear--;
+  }
+  if (gear !== state.gear) state.nextShiftStep = state.steps + Math.ceil(CAR.shiftHoldSeconds / STEP);
 }
 function torque(rpm) {
   const normalized = (rpm - 4900) / 3900;
@@ -67,19 +89,21 @@ export function createPhysics() {
     const { throttle, brake, steer } = input;
     const { u, v, sin, cos } = bodyVelocity(state);
     const speed = Math.hypot(state.vx, state.vz);
-    if (drivenRPM(state, state.gear) > CAR.shiftUpRPM && state.gear < CAR.ratios.length) state.gear++;
-    else if (state.gear > 1 && drivenRPM(state, state.gear) < CAR.shiftDownRPM &&
-      drivenRPM(state, state.gear - 1) < CAR.shiftUpRPM - 300) state.gear--;
+    const shaftRPM = engineRPM(drivenOmega(state), state.gear);
     const throttleEffective = brake > 0 ? 0 : throttle;
-    state.rpm = clamp(Math.max(CAR.idleRPM + throttleEffective * 1400, drivenRPM(state, state.gear)),
+    state.rpm = clamp(Math.max(CAR.idleRPM + throttleEffective * 1400, shaftRPM),
       CAR.idleRPM, CAR.redlineRPM);
-    const limitRPM = drivenRPM(state, state.gear) >= CAR.redlineRPM ? 0 : 1;
+    const limitRPM = shaftRPM >= CAR.redlineRPM ? 0 : 1;
     const totalDriveTorque = throttleEffective * limitRPM * torque(state.rpm) *
       CAR.ratios[state.gear - 1] * CAR.finalDrive * CAR.efficiency;
-    const steerTarget = steer * CAR.maxSteer / (1 + .6 * (speed / 28) ** 2);
-    state.steerAngle += clamp(steerTarget - state.steerAngle, -CAR.steeringRate * DT, CAR.steeringRate * DT);
     const pressure = .5 * CAR.airDensity * speed ** 2;
     state.downforce = CAR.liftArea * pressure;
+    // Map digital steering travel to a nominal grip-limited turn radius.
+    // Actual motion still comes only from the four contact forces and inertia.
+    const lateralBudget = CAR.grip * (CAR.gravity + state.downforce / CAR.mass);
+    const steeringLock = Math.min(CAR.maxSteer, Math.atan2(CAR.wheelbase * lateralBudget, speed ** 2));
+    const steerTarget = steer * steeringLock;
+    state.steerAngle += clamp(steerTarget - state.steerAngle, -CAR.steeringRate * DT, CAR.steeringRate * DT);
     state.drag = CAR.dragArea * pressure;
     state.rollingResistance = CAR.rollingCoefficient * CAR.mass * CAR.gravity * Math.min(1, speed / .5);
     state.brakeRequest = brake * CAR.maxBrakeForce;
@@ -94,7 +118,8 @@ export function createPhysics() {
       w.longitudinalSpeed = c * pointU + t * pointV;
       w.lateralSpeed = -t * pointU + c * pointV;
       Object.assign(w, contactPatch({ longitudinalSpeed: w.longitudinalSpeed, lateralSpeed: w.lateralSpeed,
-        omega: w.omega, radius: CAR.wheelRadius, normalLoad: w.normalLoad, grip: CAR.grip }));
+        omega: w.omega, radius: CAR.wheelRadius, normalLoad: w.normalLoad, grip: CAR.grip,
+        corneringStiffness: w.corneringStiffness }));
       w.driveTorque = w.driven ? totalDriveTorque / 2 : 0;
       w.brakeTorqueRequested = state.brakeRequest * CAR.wheelRadius *
         (w.front ? CAR.brakeFrontFraction : 1 - CAR.brakeFrontFraction) / 2;
@@ -138,6 +163,7 @@ export function createPhysics() {
   }
   function tick(input) {
     const oldSpeed = state.speed;
+    updateGear(state, input.brake);
     let fx = 0, fz = 0;
     state.stopCorrection = false;
     for (let i = 0; i < SUBSTEPS; i++) {

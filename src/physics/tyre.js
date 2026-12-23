@@ -1,13 +1,14 @@
 // Original, simplified tyre model in SI units. Not a calibrated tyre data set.
 export const TYRE = Object.freeze({
   longitudinalStiffness: 65000, // N per unit slip ratio, per tyre
-  corneringStiffness: 45000,    // N per radian, per tyre
+  corneringStiffness: 45000,    // N per radian, nominal tyre at the mean static load
   slipReferenceSpeed: 3.5,      // m/s; avoids a singularity near zero speed
   inertia: 2.2                 // kg m^2, nominal wheel + rotating assembly
 });
 const finite = v => Number.isFinite(v) ? v : 0;
 
-export function contactPatch({ longitudinalSpeed, lateralSpeed, omega, radius, normalLoad, grip }) {
+export function contactPatch({ longitudinalSpeed, lateralSpeed, omega, radius, normalLoad, grip,
+  corneringStiffness = TYRE.corneringStiffness }) {
   const u = finite(longitudinalSpeed), v = finite(lateralSpeed);
   const wheelSpeed = finite(omega) * Math.max(0, finite(radius));
   const load = Math.max(0, finite(normalLoad));
@@ -18,7 +19,7 @@ export function contactPatch({ longitudinalSpeed, lateralSpeed, omega, radius, n
   // The force has a restoring sign in the lateral direction. Limit the
   // combined longitudinal/lateral demand to an isotropic friction circle.
   const demandX = TYRE.longitudinalStiffness * slipRatio;
-  const demandY = -TYRE.corneringStiffness * slipAngle;
+  const demandY = -Math.max(0, finite(corneringStiffness)) * slipAngle;
   const demand = Math.hypot(demandX, demandY);
   const scale = demand > 0 ? Math.min(1, limit / demand) : 1;
   const fx = demandX * scale, fy = demandY * scale;

@@ -1,5 +1,29 @@
 import * as THREE from 'three';
-import { CAR, WHEEL_LAYOUT } from '../physics/engine.js';
+import { createVehicle } from './vehicle.js';
+
+export const VIEWS = Object.freeze(['Right', 'Rear', 'Left']);
+
+// A tiled surface stays visible at the shallow angles of the side views.
+function createGrid() {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 256;
+  const ctx = tile.getContext('2d');
+  ctx.fillStyle = '#283540';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 5; i++) {
+    ctx.fillStyle = i === 0 ? '#506271' : '#34434f';
+    const offset = Math.round(i * 256 / 5);
+    ctx.fillRect(offset, 0, i === 0 ? 2 : 1, 256);
+    ctx.fillRect(0, offset, 256, i === 0 ? 2 : 1);
+  }
+  const map = new THREE.CanvasTexture(tile);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(80, 80);
+  const grid = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ map }));
+  grid.rotation.x = -Math.PI / 2;
+  return grid;
+}
 
 export function createRenderer(canvas) {
   const context = canvas.getContext('webgl2', { antialias: true });
@@ -8,48 +32,17 @@ export function createRenderer(canvas) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x17202a);
-  scene.fog = new THREE.Fog(0x17202a, 100, 240);
+  scene.fog = new THREE.Fog(0x17202a, 12, 60);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500);
-  const grid = new THREE.GridHelper(400, 80, 0x596572, 0x35424d);
+  const grid = createGrid();
   scene.add(grid);
   const light = new THREE.DirectionalLight(0xffffff, 2);
   light.position.set(-6, 10, 4);
   scene.add(light, new THREE.HemisphereLight(0xffffff, 0x444444, 2));
-  const car = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color: 0xd02030 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x17222e });
-  const rubber = new THREE.MeshStandardMaterial({ color: 0x171717 });
-  function box(w, h, d, x, y, z, material) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-    mesh.position.set(x, y, z);
-    car.add(mesh);
-  }
-  box(1.9, 0.55, 4.5, 0, 0.59, 0, paint);
-  box(1.35, 0.45, 1.8, 0, 1.06, 0.1, dark);
-  box(2.0, 0.12, 0.48, 0, 1.12, 1.95, dark);
-  const wheelVisuals = {};
-  const rim = new THREE.MeshStandardMaterial({ color: 0x858f99 });
-  for (const w of WHEEL_LAYOUT) {
-    const pivot = new THREE.Group();
-    pivot.position.set(w.lateral, CAR.wheelRadius, -w.longitudinal);
-    const roll = new THREE.Group();
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(CAR.wheelRadius, CAR.wheelRadius, 0.28, 16), rubber);
-    wheel.rotation.z = Math.PI / 2;
-    const rimMesh = new THREE.Mesh(new THREE.CylinderGeometry(.20, .20, .294, 12), rim);
-    rimMesh.rotation.z = Math.PI / 2;
-    roll.add(wheel, rimMesh);
-    // A small rim mark makes independently rotating wheels visible.
-    for (const side of [-1, 1]) {
-      const mark = new THREE.Mesh(new THREE.BoxGeometry(.008, .14, .035), dark);
-      mark.position.set(side * .15, .08, 0);
-      roll.add(mark);
-    }
-    pivot.add(roll); car.add(pivot);
-    wheelVisuals[w.id] = { pivot, roll };
-  }
+  const { car, wheelVisuals } = createVehicle();
   scene.add(car);
   let width = 0, height = 0;
-  return { draw(state) {
+  return { draw(state, view = VIEWS[0]) {
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
     if (w !== width || h !== height) {
       width = w; height = h; renderer.setSize(w, h, false);
@@ -63,8 +56,19 @@ export function createRenderer(canvas) {
       visual.roll.rotation.x = -wheel.angle;
     }
     grid.position.set(Math.floor(state.x / 5) * 5, 0, Math.floor(state.z / 5) * 5);
-    camera.position.set(state.x - Math.sin(state.heading) * 8, 4.5, state.z + Math.cos(state.heading) * 8);
-    camera.lookAt(state.x + Math.sin(state.heading) * 4, 0.9, state.z - Math.cos(state.heading) * 4);
+    const sin = Math.sin(state.heading), cos = Math.cos(state.heading);
+    if (view === 'Rear') {
+      camera.position.set(state.x - sin * 8, 4.5, state.z + cos * 8);
+      camera.lookAt(state.x + sin * 4, .9, state.z - cos * 4);
+    } else {
+      // Frame the two near-side wheels even in a narrow portrait viewport.
+      const scale = Math.max(1, .82 / camera.aspect);
+      const side = (view === 'Right' ? 4.15 : -4.15) * scale;
+      const back = 4.85 * scale;
+      camera.position.set(state.x + cos * side - sin * back, .6 + 1.7 * scale,
+        state.z + sin * side + cos * back);
+      camera.lookAt(state.x, .6 + .72 * scale, state.z);
+    }
     renderer.render(scene, camera);
   } };
 }

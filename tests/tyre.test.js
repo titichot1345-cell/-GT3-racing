@@ -17,6 +17,15 @@ test('lateral slip force opposes lateral velocity and mirrors sign', () => {
   assert.equal(r.slipAngle, -l.slipAngle);
   assert.equal(r.fy, -l.fy);
 });
+test('axle stiffness changes the linear slope but cannot raise the grip limit', () => {
+  for (const scale of [.9, 1.1]) {
+    const wheel = { ...base, corneringStiffness: scale * TYRE.corneringStiffness };
+    const linear = contactPatch({ ...wheel, lateralSpeed: .5 });
+    assert.ok(Math.abs(linear.fy + wheel.corneringStiffness * linear.slipAngle) < 1e-8);
+    const saturated = contactPatch({ ...wheel, lateralSpeed: 12 });
+    assert.ok(Math.abs(saturated.fy + base.grip * base.normalLoad) < 1e-8);
+  }
+});
 test('combined slip respects grip limit and reduces available longitudinal force', () => {
   const straight = contactPatch({ ...base, omega: base.omega * 1.3 });
   const mixed = contactPatch({ ...base, omega: base.omega * 1.3, lateralSpeed: 12 });

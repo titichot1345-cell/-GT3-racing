@@ -13,7 +13,8 @@ The world is the X/Z plane: heading zero faces -Z, positive yaw/steering turns r
 | Front / rear share of downforce | 50% / 50% |
 | Front / rear brake torque share | 60% / 40% |
 | Longitudinal stiffness per tyre | 65,000 N per unit slip ratio |
-| Cornering stiffness per tyre | 45,000 N/rad |
+| Front / rear cornering stiffness per tyre | 40,500 / 49,500 N/rad |
+| Minimum interval between gear selections | 0.25 s (30 public ticks) |
 | Regularisation speed | 3.5 m/s |
 | Rotating inertia per wheel | 2.2 kg m² |
 
@@ -25,16 +26,24 @@ The world is the X/Z plane: heading zero faces -Z, positive yaw/steering turns r
 5. Integrate wheel angular velocity using drive torque minus R × Fx, then apply passive braking torque up to the available angular momentum. Rear wheel torque is split equally; brake demand is shared 60/40 front/rear. Wheel angle is integrated for visual rotation.
 6. Rotate the tyre forces back into the body frame, add all four, subtract drag and rolling resistance, and integrate world velocity. Yaw moment is the sum of a × right force - b × forward force for all wheels; yaw acceleration is moment divided by yaw inertia.
 
-The existing powertrain uses an automatic six-forward-gear approximation, engine speed inferred from the driven wheels, and brake priority over throttle. Steering magnitude reduces with speed. A small explicitly flagged standstill correction settles very slow near-rest motion; it is not physical static friction. No reverse gear exists; the chassis can nonetheless slide backwards under signed planar velocity.
+## Stability and steering
+The contact model defaults to 45,000 N/rad at the mean static load. Each car tyre gets that value multiplied by twice its static axle share. The front stiffness times its 1.54 m lever arm then equals the rear stiffness times its 1.26 m lever arm. At small equal slip angles the two yaw moments balance instead of amplifying a lateral disturbance. This tuning stays fixed during a run. Downforce still increases the available grip through the normal load.
+
+A held steering key requests full available steering travel. The lock is the smaller of the mechanical maximum and `atan2(wheelbase × lateralBudget, speed²)`, with `lateralBudget = grip × (gravity + downforce / mass)`. The input scales this lock and the steering rate limits movement toward the target. The four contact forces determine actual acceleration and yaw. Driving beyond the combined grip budget can still cause a slide.
+
+## Automatic gears
+At each 120 Hz tick, convert positive forward chassis speed to a rolling wheel speed using the wheel radius. Use this reference with the active gear ratio and final drive to schedule shifts. Upshifts require more than 7,300 equivalent rpm with the brake released. Downshifts require less than 4,200 equivalent rpm and a projected lower gear below 7,000 rpm using the higher of rolling and driven angular speeds. The 30-tick hold prevents consecutive shifts in a single burst. Reset clears the hold. The driven wheels still set engine rpm and the rev limiter during the eight substeps. Braking overrides throttle.
+
+The explicit standstill correction settles very slow near-rest motion. The transmission has six forward gears. Signed chassis velocity lets the car slide backwards during a spin.
 
 ## Telemetry contract
-The wheel array always indexes FL, FR, RL, RR. Each wheel exposes `normalLoad` (N), `omega` (rad/s), `angle` and `steerAngle` (rad), `slipRatio`, `slipAngle` (rad), `longitudinalSpeed` and `lateralSpeed` (m/s), `fx`, `fy`, `gripLimit` (N), `utilization` (0–1), `driveTorque`, `brakeTorqueRequested` and `brakeTorqueApplied` (N m). Contact forces/slip are sampled for the final internal integration substep before updating wheel omega. The renderer consumes the state, not the reverse.
+The wheel array always indexes FL, FR, RL, RR. Each wheel exposes `corneringStiffness` (N/rad), `normalLoad` (N), `omega` (rad/s), `angle` and `steerAngle` (rad), `slipRatio`, `slipAngle` (rad), `longitudinalSpeed` and `lateralSpeed` (m/s), `fx`, `fy`, `gripLimit` (N), `utilization` (0–1), `driveTorque`, `brakeTorqueRequested` and `brakeTorqueApplied` (N m). Contact forces/slip are sampled for the final internal integration substep before updating wheel omega. The renderer consumes the state, not the reverse.
 - `netForceX` and `netForceZ`: mean applied continuous world force across the outer step; these match the change in momentum unless `stopCorrection` is true.
 - `tireForceForward`, `tireForceRight`, `yawMoment`: sums for the last internal substep.
 - `brakeRequest`: equivalent unsaturated pedal force demand; not actual contact force. `brakeForce`: sum of wheel-frame longitudinal contact-force components opposing travel while the brake is active. `driveForce`: sum of positive body-forward components from driven tyres when throttle is active. These are diagnostic contact-force summaries, not actuator torques.
 - `accel`: speed change / outer step. Signed `longitudinalAccel`/`lateralAccel` are the continuous averaged world force projected onto the final body orientation and divided by mass.
 
 ## Scope and limits
-Parameters are original generic GT3-inspired assumptions, not manufacturer or measured tyre data. This is a linear slip model saturated by an isotropic friction circle, not Pacejka/Magic Formula or a calibrated combined-slip model. There is no load sensitivity, camber, temperature, pressure, wear, transient relaxation, suspension, pitch/roll, dynamic load transfer, surface variation, collision handling, differential locking, ABS or TC. Equal front steering angles are not Ackermann geometry. Drivetrain and low-speed settlement are deliberately simplified. The planar vehicle is not constrained by a circuit; performance outputs are numerical-model results only.
+Parameters are original generic GT3-inspired assumptions, not manufacturer or measured tyre data. This is a linear slip model saturated by an isotropic friction circle, not Pacejka/Magic Formula or a calibrated combined-slip model. There is no dynamic stiffness adjustment, camber, temperature, pressure, wear, transient relaxation, suspension, pitch/roll, dynamic load transfer, surface variation, collision handling, differential locking, ABS or TC. Equal front steering angles are not Ackermann geometry. Drivetrain and low-speed settlement are deliberately simplified. The planar vehicle is not constrained by a circuit; performance outputs are numerical-model results only.
 
 See [QA log](QA_LOG.md) for regression, stress and headless browser results. Real Android/iOS hardware performance, tyre calibration and lap dynamics must be verified before any production realism claim.
