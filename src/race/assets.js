@@ -1,3 +1,4 @@
+import { createAlbertTrack } from './albert.js';
 import { cartoonTrack } from './cartoon.js';
 import { buildBarriers } from './barriers.js';
 import * as THREE from 'three';
@@ -43,7 +44,7 @@ function practiceTrack(course) {
   return group;
 }
 
-export function practicePack() {
+export function practicePack(circuit = 'club') {
   const course = practiceCourse();
   const fleet = [0xe23423, 0x258ae9, 0xffc012, 0x169475].map((color, i) => {
     const { car, body, wheelVisuals } = createVehicle();
@@ -52,6 +53,7 @@ export function practicePack() {
     });
     return { car, body, wheelVisuals, title: 'GT3  /  0' + (i + 1) };
   });
+  if(circuit==='albert')return {...createAlbertTrack(),fleet};
   const track = practiceTrack(course);
   for (let i = 1; i <= 3; i++) track.children[i].userData.surface = i === 1 ? 'road' : 'kerb';
   const sample = buildSurface(track);
@@ -125,7 +127,7 @@ export function prepareTrack(track) {
   }
 }
 
-export async function localPack(files) {
+export async function localPack(files, circuit = 'imported') {
   if (files.length < 2 || files.length > 5) throw new Error('เลือกไฟล์สนาม 1 ไฟล์และรถ 1–4 ไฟล์');
   const manager = new THREE.LoadingManager();
   manager.setURLModifier(url => {
@@ -142,6 +144,19 @@ export async function localPack(files) {
     else throw new Error('รูปแบบไฟล์ไม่ตรงกับชุดสนามและรถ GT3');
   }
   if (!track || !fleet.length) throw new Error('เลือกทั้งสนามและรถ');
+  if(circuit==='albert'||circuit==='club'){
+    track.traverse(o=>{
+      o.geometry?.dispose();
+      o.material?.map?.dispose();
+      o.material?.dispose();
+    });
+    if(circuit==='albert')return {...createAlbertTrack(),fleet};
+    const course=practiceCourse(), club=practiceTrack(course);
+    for(let i=1;i<=3;i++)club.children[i].userData.surface=i===1?'road':'kerb';
+    const sample=buildSurface(club);
+    course.ground=(x,z,y)=>y??sample(x,z)??'grass';
+    return {title:'Club Circuit',course,track:club,fleet,surface:(x,z)=>sample(x,z)??'grass'};
+  }
   const surface = buildSurface(track);
   const course = createCourse(racingLine(track.userData.name, track.userData.route, surface));
   course.resolveWall = buildBarriers(track);

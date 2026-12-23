@@ -293,6 +293,10 @@ try {
   await race.locator('#options').tap();
   assert.equal(await race.locator('#light').inputValue(), 'day');
   await race.locator('#light').selectOption('sunset');
+  await race.locator('#raceABS').uncheck();
+  await race.locator('#raceTC').uncheck();
+  await race.locator('#raceABS').check();
+  await race.locator('#raceTC').check();
   await race.locator('#volume').fill('42');
   await race.locator('#quality').selectOption('low');
   await race.locator('#stats').check();
@@ -306,6 +310,12 @@ try {
   await race.keyboard.down('w');
   await race.waitForFunction(() => Number(document.querySelector('#speed').textContent) > 8);
   await race.keyboard.up('w');
+  for(const mode of ['ไล่ตามระยะไกล','ฝากระโปรง','กันชนหน้า','มุมด้านข้าง','ไล่ตาม']){
+    await race.locator('#view').tap();
+    assert.equal(await race.locator('#cameraMode').innerText(),mode);
+  }
+  assert.ok((await race.locator('#gripStatus').innerText()).includes('แอสฟัลต์'));
+  console.log('PASS five camera views, individual tyre surface HUD and driver aids controls');
   await race.locator('#assist').tap();
   assert.equal(await race.locator('#assist').getAttribute('aria-pressed'), 'false');
   await race.locator('#recover').tap();
@@ -345,6 +355,14 @@ try {
   await race.locator('#done').tap();
   await race.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
   console.log('PASS lighting selection, persistence and restoration of the shadow pass');
+  await race.locator('#trackChoice').selectOption('albert');
+  await race.locator('#garage').waitFor({state:'visible',timeout:60000});
+  assert.match(await race.locator('#name').innerText(),/Albert Park/);
+  assert.match(await race.locator('#details').innerText(),/5.278/);
+  await race.locator('#trackChoice').selectOption('club');
+  await race.locator('#garage').waitFor({state:'visible',timeout:60000});
+  assert.equal(await race.locator('#name').innerText(),'Club Circuit');
+  console.log('PASS original Albert Park circuit selection and return to Club Circuit');
   assert.deepEqual(sprint.errors, []);
   assert.deepEqual(sprint.external, []);
   await sprint.context.close();

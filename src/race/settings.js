@@ -9,7 +9,7 @@ export function settings(onChange, sound) {
   const mix = { ...defaults };
   const value = { mix, quality: Object.hasOwn(presets, saved?.quality) ? saved.quality : 'auto',
     light: Object.hasOwn(lighting, saved?.light) ? saved.light : 'day',
-    stats: saved?.stats === true };
+    stats: saved?.stats === true, abs: saved?.abs !== false, tc: saved?.tc !== false };
   function update(changed) {
     try { localStorage.setItem('gt3-6', JSON.stringify(value)); } catch { /* optional */ }
     el('metrics').hidden = !value.stats;
@@ -36,6 +36,10 @@ export function settings(onChange, sound) {
     value.quality = e.target.value;
     update(true);
   };
+  for(const [id,key] of [['raceABS','abs'],['raceTC','tc']]){
+    el(id).checked=value[key];
+    el(id).onchange=e=>{value[key]=e.target.checked;update(false);};
+  }
   el('stats').checked = value.stats;
   el('metrics').hidden = !value.stats;
   el('stats').onchange = e => {

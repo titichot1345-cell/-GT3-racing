@@ -18,7 +18,7 @@ export function createSuspension() {
 
 export function createCorner(front, preload, chassis = SUSPENSION) {
   const { spring, damping } = front ? chassis.front : chassis.rear;
-  return { padTime: 0, padHeight: 0, padSpeed: 0,
+  return { padTime: 0, padHeight: 0, padSpeed: 0, roadHeight: 0, roadSpeed: 0,
     springRate: spring, damping, preload, compression: 0, compressionRate: 0,
     springForce: preload, damperForce: 0, normalLoad: preload, inContact: true };
 }
@@ -38,8 +38,8 @@ export function advancePad(w, dt) {
 // only reduce the required velocity, so at most four passes are needed.
 export function solveLoads(body, wheels, totalLoad) {
   for (const w of wheels) {
-    w.compression = w.padHeight + body.heave - w.longitudinal * body.pitch - w.lateral * body.roll;
-    w.compressionRate = w.padSpeed - w.longitudinal * body.pitchRate - w.lateral * body.rollRate;
+    w.compression = w.padHeight + w.roadHeight + body.heave - w.longitudinal * body.pitch - w.lateral * body.roll;
+    w.compressionRate = w.padSpeed + w.roadSpeed - w.longitudinal * body.pitchRate - w.lateral * body.rollRate;
     w.springForce = w.preload + w.springRate * w.compression +
       SUSPENSION.bumpRate * Math.max(0, w.compression - SUSPENSION.bumpStart);
     w.inContact = true;

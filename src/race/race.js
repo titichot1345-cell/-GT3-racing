@@ -1,6 +1,7 @@
 import { createPhysics, CAR, STEP } from '../physics/engine.js';
 import { vehicleFor } from '../physics/vehicles.js';
 import { angle, clamp } from './course.js';
+import { roadContact } from './road-contact.js';
 import { lapCount, newTiming, recordCrossings, orderedCars, trackGap } from './timing.js';
 
 function assistedInput(course, player, state, input, cars) {
@@ -42,7 +43,9 @@ export function createRace(course, count = 4, fleet = [], laps = 1) {
   }));
   const player = cars[0], rivals = cars.slice(1);
   const session = { time: 0, position: count, totalLaps, contacts: 0, flash: 0, assist: true };
+  const command={throttle:0,brake:0,steer:0};
   function place() {
+    Object.assign(command,{throttle:0,brake:0,steer:0});
     physics.reset();
     player.offset = clamp(player.offset, -1.5, 1.5);
     const p = course.at(player.distance, player.offset);
@@ -60,6 +63,15 @@ export function createRace(course, count = 4, fleet = [], laps = 1) {
     session.flash = .25;
   }
   function updatePlayer(input) {
+    input=input??{};
+    // Smooth digital pedal and steering commands independently at 120 Hz.
+    for(const key of ['throttle','brake','steer']){
+      const tau=key==='throttle'?.095:key==='brake'?.055:.075;
+      command[key]+=(clamp(input[key]??0,key==='steer'?-1:0,1)-command[key])*(1-Math.exp(-STEP/tau));
+      if(Math.abs(command[key])<.012&&Math.abs(input[key]??0)<.012)command[key]=0;
+    }
+    input={...command,throttle:input.brake>0?0:command.throttle};
+    if(course.ground)physics.setRoad(roadContact(course,state,player));
     const road = course.at(player.distance);
     const limit = course.resolveWall ? Infinity : (course.wallOffset ?? road.width) - 1.05;
     // Assist targets the main road by default. Manual steering can use the
@@ -67,12 +79,6 @@ export function createRace(course, count = 4, fleet = [], laps = 1) {
     const steeringRange = course.resolveWall || course.wallOffset ? Math.max(road.width, Math.abs(player.offset)) + 2 : limit - .2;
     player.lane = clamp(player.lane + input.steer * STEP * 4.8, -steeringRange, steeringRange);
     physics.advance(STEP, session.assist ? assistedInput(course, player, state, input, cars) : input);
-    const surface = course.ground?.(state.x, state.z);
-    if (surface === 'grass' || surface === 'gravel') {
-      const drag = Math.exp(-STEP * (surface === 'grass' ? .18 : .42));
-      state.vx *= drag;
-      state.vz *= drag;
-    }
     const p = course.project(state.x, state.z, player.distance);
     player.distance = p.distance;
     player.offset = p.offset;

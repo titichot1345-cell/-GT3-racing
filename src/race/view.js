@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { createLighting } from './lighting.js';
 import { carLevels, textureManager } from './detail.js';
+import { trackGap } from './timing.js';
+import { cameraModes } from './camera.js';
+export {cameraModes};
 
 function addStripe(scene, course) {
   const p = course.at(0);
@@ -58,10 +61,13 @@ export function createView(canvas, pack) {
   const scene = new THREE.Scene();
   scene.add(pack.track);
   const lights = createLighting(scene, renderer, pack);
-  let lightName;
+  let lightName, cameraIndex=0, cameraReady=false, lastDraw=0;
+  const cameraEye=new THREE.Vector3(), cameraLook=new THREE.Vector3();
   addStripe(scene, pack.course);
   for (const model of pack.fleet) {
-    const { car } = model;
+    const { car,body,wheelVisuals } = model;
+    model.bodyHome=body.position.clone();
+    for(const w of Object.values(wheelVisuals))w.home=w.pivot.position.clone();
     model.levels = carLevels(car);
     scene.add(car, ...model.levels);
     if (car.userData.kind === 'vehicle') {
@@ -76,6 +82,7 @@ export function createView(canvas, pack) {
     lights.configure(lightName, quality, scale);
     camera.aspect = innerWidth / innerHeight;
     camera.fov = camera.aspect < .8 ? 70 : 56;
+    cameraReady=false;
     camera.updateProjectionMatrix();
     const ratio = scale * Math.min(devicePixelRatio, mobile ? 1.65 : 1.85,
       Math.sqrt((mobile ? 1500000 : 2150000) / (innerWidth * innerHeight)));
@@ -100,7 +107,7 @@ export function createView(canvas, pack) {
   }
   addEventListener('resize', resize);
   const target = new THREE.Vector3();
-  function draw(race, models, garage, far) {
+  function draw(race, models, garage, mode=0) {
     const state = race.physics.state;
     const leader = race.player;
     // Also hide leftover meshes if a solo run follows a full starting grid.
@@ -112,7 +119,7 @@ export function createView(canvas, pack) {
     }
     race.cars.forEach((driver, i) => {
       const { car, body, wheelVisuals, levels, pad } = models[i];
-      const distance = Math.abs(driver.distance - leader.distance);
+      const distance = Math.abs(trackGap(driver.distance,leader.distance,pack.course.length));
       const visible = !i || (!garage && distance < 245);
       const d = distance / (scale < .75 ? .67 : quality.lod);
       const tier = d < (scale < .75 ? 7 : 12) ? -1 : d < 30 ? 0 : d < 80 ? 1 : d < 150 ? 2 : 3;
@@ -142,9 +149,17 @@ export function createView(canvas, pack) {
         levels[tier].quaternion.copy(car.quaternion);
         return;
       }
-      if (!i) body.rotation.set(state.suspension.pitch, 0, state.suspension.roll);
+      if (!i) {
+        body.rotation.set(state.suspension.pitch, 0, state.suspension.roll);
+        body.position.copy(models[i].bodyHome).y-=state.suspension.heave;
+      } else {
+        body.position.copy(models[i].bodyHome);
+        body.rotation.set(0,0,0);
+      }
       for (const wheel of state.wheels) {
-        const { pivot, roll } = wheelVisuals[wheel.id];
+        const { pivot, roll, home } = wheelVisuals[wheel.id];
+        pivot.position.copy(home);
+        if(!i)pivot.position.y+=wheel.roadHeight;
         pivot.rotation.y = i ? 0 : -wheel.steerAngle;
         roll.rotation.x = i ? -driver.spin : -wheel.angle;
       }
@@ -152,17 +167,29 @@ export function createView(canvas, pack) {
     const car = models[0].car;
     lights.follow(car);
     const portrait = camera.aspect < .8;
+    const config=cameraModes[mode]??cameraModes[0];
+    const fov=garage?(portrait?70:56):Math.min(88,config.fov+(portrait?12:0));
+    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
     if (garage) {
       const zoom = portrait ? Math.max(.96, .63 / camera.aspect) : Math.max(.78, .69 / camera.aspect);
-      camera.position.set(4.3, 1.7, -5.8).multiplyScalar(zoom);
-      target.set(0, portrait ? .52 : .6, 0);
+      cameraEye.set(4.3, 1.7, -5.8).multiplyScalar(zoom);
+      cameraLook.set(0, portrait ? .52 : .6, 0);
     } else {
-      camera.position.set(0, far ? 4 : 2.35, far ? 9.6 : 6.9);
-      target.set(0, far ? .1 : .66, -4);
+      cameraEye.set(...config.eye);
+      cameraLook.set(...config.look);
     }
-    camera.position.applyQuaternion(car.quaternion).add(car.position);
-    target.applyQuaternion(car.quaternion).add(car.position);
+    cameraEye.applyQuaternion(car.quaternion).add(car.position);
+    cameraLook.applyQuaternion(car.quaternion).add(car.position);
+    const now=performance.now(),dt=Math.min(.15,Math.max(.001,(now-lastDraw)/1000));
+    if(!cameraReady||garage||mode!==cameraIndex||camera.position.distanceTo(cameraEye)>25){
+      camera.position.copy(cameraEye);target.copy(cameraLook);
+    } else {
+      const amount=1-Math.exp(-dt*(mode===2||mode===3?22:9));
+      camera.position.lerp(cameraEye,amount);target.lerp(cameraLook,amount);
+    }
+    cameraReady=!garage;cameraIndex=mode;lastDraw=now;
     camera.lookAt(target);
+    if(!garage&&mode===3){car.visible=false; if(models[0].pad)models[0].pad.visible=false;}
     renderer.info.reset();
     renderer.setRenderTarget(targetBuffer);
     renderer.render(scene, camera);
@@ -188,5 +215,5 @@ export function createView(canvas, pack) {
     quad.material.dispose();
     renderer.dispose();
   }
-  return { draw, dispose, configure, rescale(value) { scale = value; resize(); } };
+  return { draw, dispose, configure, resetCamera(){cameraReady=false;}, rescale(value) { scale = value; resize(); } };
 }
