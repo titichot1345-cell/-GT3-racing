@@ -1,6 +1,10 @@
 # GT3 Racing
 A new, original web-native GT3-inspired racing simulator. Three.js r180 / WebGL 2 handles rendering; JavaScript implements the simulation independently. No legacy game code or proprietary game engine.
 
+## Phase 11 — Tyre and fuel management
+
+Prepare wet or dry tyres and fuel in the garage. Individual temperatures, wear, road grip and fuel mass affect the live race; the HUD shows all four tyres and remaining litres. Recovery keeps the same stint; retry starts a fresh stint. Pit stops remain optional scenery. See [model assumptions](docs/STINT.md).
+
 ## Phase 10 — Albert Park and race dynamics
 
 Choose **สนาม** in the garage for the new Melbourne circuit, Club Circuit or an imported track. Albert Park follows the modern mapped centerline at 5.278 km and uses independently generated cartoon park scenery. Five camera views are available via **กล้อง** or C. Track grade, individual tyre contact surfaces, steering geometry and suspension motion now affect the race solver. See [circuit data, model assumptions and tests](docs/ALBERT-PARK.md).

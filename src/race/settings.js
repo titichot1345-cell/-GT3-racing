@@ -9,6 +9,9 @@ export function settings(onChange, sound) {
   const mix = { ...defaults };
   const value = { mix, quality: Object.hasOwn(presets, saved?.quality) ? saved.quality : 'auto',
     light: Object.hasOwn(lighting, saved?.light) ? saved.light : 'day',
+    weather: saved?.weather === "wet" ? "wet" : "dry",
+    compound: ["auto","slick","wet"].includes(saved?.compound) ? saved.compound : "auto",
+    fuel: ["auto","light","full"].includes(saved?.fuel) ? saved.fuel : "auto",
     stats: saved?.stats === true, abs: saved?.abs !== false, tc: saved?.tc !== false };
   function update(changed) {
     try { localStorage.setItem('gt3-6', JSON.stringify(value)); } catch { /* optional */ }
@@ -40,6 +43,10 @@ export function settings(onChange, sound) {
     el(id).checked=value[key];
     el(id).onchange=e=>{value[key]=e.target.checked;update(false);};
   }
+  for (const [id,key] of [['weather','weather'],['compound','compound'],['fuelLoad','fuel']]) {
+    el(id).value = value[key];
+    el(id).onchange = e => { value[key] = e.target.value; update(true); };
+  }
   el('stats').checked = value.stats;
   el('metrics').hidden = !value.stats;
   el('stats').onchange = e => {
@@ -57,6 +64,6 @@ export function settings(onChange, sound) {
     }
     e.target.value = '';
   };
-  el('options').onclick = el('tune').onclick = () => el('panel').showModal();
+  el('stintSetup').onclick = el('options').onclick = el('tune').onclick = () => el('panel').showModal();
   return value;
 }

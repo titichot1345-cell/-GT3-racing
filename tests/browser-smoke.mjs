@@ -293,6 +293,9 @@ try {
   await race.locator('#options').tap();
   assert.equal(await race.locator('#light').inputValue(), 'day');
   await race.locator('#light').selectOption('sunset');
+  await race.locator('#weather').selectOption('wet');
+  await race.locator('#compound').selectOption('auto');
+  await race.locator('#fuelLoad').selectOption('full');
   await race.locator('#raceABS').uncheck();
   await race.locator('#raceTC').uncheck();
   await race.locator('#raceABS').check();
@@ -306,6 +309,12 @@ try {
   await race.waitForFunction(() => document.querySelector('#lapLine').textContent.includes('1 / 3'));
   await race.waitForFunction(() => document.querySelector('#metrics').textContent.includes('FPS'));
   assert.equal(await race.locator('#listen').getAttribute('aria-pressed'), 'false');
+  assert.equal(await race.locator('#stintWeather').innerText(),'พื้นเปียก');
+  assert.match(await race.locator('#compoundLabel').innerText(),/ยางฝน/);
+  assert.equal(await race.locator('#tyreGrid>div').count(),4);
+  assert.ok(await race.locator('#weather').isDisabled());
+  assert.match(await race.locator('#fuel').innerText(),/L/);
+  console.log('PASS wet race setup, four-wheel tyre telemetry, fuel HUD and setup lock');
   console.log('PASS engine preview, mixer, performance settings, telemetry and preview shutdown');
   await race.keyboard.down('w');
   await race.waitForFunction(() => Number(document.querySelector('#speed').textContent) > 8);
@@ -327,6 +336,7 @@ try {
   await race.locator('#pause').tap();
   await race.locator('#exit').tap();
   assert.ok(await race.locator('#garage').isVisible());
+  assert.ok(await race.locator('#weather').isEnabled());
   await race.locator('#specs').tap();
   await race.locator('#solo').tap();
   await race.waitForFunction(() => document.querySelector('#rank').textContent === 'SOLO');
@@ -350,6 +360,8 @@ try {
   assert.equal(await race.locator('#laps').inputValue(), '3');
   await race.locator('#options').tap();
   assert.equal(await race.locator('#light').inputValue(), 'sunset');
+  assert.equal(await race.locator('#weather').inputValue(),'wet');
+  assert.equal(await race.locator('#fuelLoad').inputValue(),'full');
   await race.locator('#light').selectOption('overcast');
   await race.locator('#quality').selectOption('medium');
   await race.locator('#done').tap();

@@ -1,3 +1,4 @@
+import { averageGrip, COMPOUNDS } from '../physics/stint.js';
 import { createPhysics, CAR, STEP } from '../physics/engine.js';
 import { vehicleFor } from '../physics/vehicles.js';
 import { angle, clamp } from './course.js';
@@ -12,9 +13,9 @@ function assistedInput(course, player, state, input, cars) {
   const error = angle(Math.atan2(dx, -dz) - state.heading);
   const curvature = 2 * Math.sin(error) / Math.max(2, Math.hypot(dx, dz));
   const lock = Math.min(spec.maxSteer, Math.atan2(spec.wheelbase * spec.grip *
-    (spec.gravity + state.downforce / spec.mass), speed ** 2));
+    (spec.gravity + state.downforce / state.mass), speed ** 2));
   const steer = Math.atan(spec.wheelbase * curvature) / lock;
-  let targetSpeed = player.speedAt(player.distance + 5 + .12 * speed);
+  let targetSpeed = player.speedAt(player.distance + 5 + .12 * speed) * Math.sqrt(averageGrip(state.stint));
   for (const car of cars) {
     if (car === player) continue;
     const gap = trackGap(car.distance, player.distance, course.length);
@@ -32,10 +33,10 @@ function assistedInput(course, player, state, input, cars) {
     brake: Math.max(input.brake, clamp(.24 * excess, 0, .92)) };
 }
 
-export function createRace(course, count = 4, fleet = [], laps = 1) {
+export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions = null) {
   const totalLaps = lapCount(laps);
   const specs = Array.from({ length: count }, (_, i) => vehicleFor(fleet[i]?.title));
-  const physics = createPhysics(specs[0]), state = physics.state;
+  const physics = createPhysics(specs[0], stintOptions && {...stintOptions, distance: course.length * totalLaps}), state = physics.state;
   const cars = Array.from({ length: count }, (_, i) => ({
     spec: specs[i], speedAt: specs[i] === CAR ? course.speedAt : course.speedPlan(specs[i]),
     distance: -6 - (count - i - 1) * 8, offset: i % 2 ? 1.5 : -1.5, lane: 0,
@@ -46,7 +47,7 @@ export function createRace(course, count = 4, fleet = [], laps = 1) {
   const command={throttle:0,brake:0,steer:0};
   function place() {
     Object.assign(command,{throttle:0,brake:0,steer:0});
-    physics.reset();
+    physics.reset(true);
     player.offset = clamp(player.offset, -1.5, 1.5);
     const p = course.at(player.distance, player.offset);
     Object.assign(state, { x: p.x, z: p.z, heading: p.heading });
@@ -170,11 +171,12 @@ export function createRace(course, count = 4, fleet = [], laps = 1) {
         }
       }
       const spec = car.spec;
-      const target = car.speedAt(car.distance + 6) * (.78 + .045 * i);
+      const weatherGrip = state.stint?.weather === "wet" ? COMPOUNDS.wet.wet : 1;
+      const target = car.speedAt(car.distance + 6) * (.78 + .045 * i) * Math.sqrt(weatherGrip);
       // Rivals follow a speed plan with a traction and power ceiling.
       // They do not run three extra wheel solvers on the mobile main thread.
       const pressure = .5 * spec.airDensity * car.speed ** 2;
-      const grip = spec.grip * (spec.gravity + pressure * spec.liftArea / spec.mass);
+      const grip = weatherGrip * spec.grip * (spec.gravity + pressure * spec.liftArea / spec.mass);
       const accel = spec.powerKW ? .78 * Math.min(grip * spec.rearLoadFraction,
         (1000 * spec.powerKW * spec.efficiency / Math.max(1, car.speed) -
         pressure * spec.dragArea) / spec.mass) : 5.3 - car.speed * .055;
