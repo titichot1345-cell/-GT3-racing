@@ -54,3 +54,11 @@ export function createViewSelector(button, views) {
   });
   return () => views[index];
 }
+
+// One click starts a timed pad cycle. No held key or pointer state is needed.
+export function bindBumpButtons(root, bump) {
+  for (const button of root.querySelectorAll('[data-bump]')) {
+    button.disabled = false;
+    button.addEventListener('click', () => bump(button.dataset.bump));
+  }
+}

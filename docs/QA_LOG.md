@@ -49,3 +49,31 @@ The steering comparison holds the input command fixed. The new speed-sensitive t
 - Standalone review script (outside this repository) passed **6/6** groups, including all 14 steering scenarios. Separate Chromium layout probes at 40 viewport sizes found no overlapping or off-screen control and telemetry rectangles with stationary and synthetic wide-number values.
 - Straight-line model recheck: 0–100 km/h in 3.992 s, 248.58 km/h at 20 s. Full braking from the first tick reaching 100 km/h took 2.325 s and 31.90 m.
 - Ready for another owner review. This was local QA. Physical Android/iOS devices and real-car data remain untested. No deployment or GitHub Actions changes.
+
+## Phase 3 — Suspension and dynamic load transfer — 2026-12-23 (Asia/Bangkok)
+
+The base matched PR #2's merge commit `0aee91f168dbc296e66a2615f86accec2765aa76` on `phase-1-foundation` across all 28 source files. Before changes, 44 Node tests and four Chromium scenarios passed.
+
+### Model observations
+
+The initial 105/120 kN/m front/rear setup failed the existing axle slip-angle separation check in a powered turn. After comparing spring rates, the 135/105 kN/m setup moved more roll stiffness to the front. With three seconds of full throttle followed by four seconds of full right steering at half throttle, the magnitude of lateral speed after those four seconds fell from 10.65 to 1.93 m/s. A new regression test covers this manoeuvre and recovery. The original handling and physics assertions remain unchanged.
+
+Each row below starts from rest. Times are simulated. Loads are rounded to the nearest newton. Acceleration adds aerodynamic load as speed rises.
+
+| Inputs at 120 Hz | FL (N) | FR (N) | RL (N) | RR (N) | Pitch | Roll |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stationary | 2,914 | 2,914 | 3,561 | 3,561 | 0° | 0° |
+| Full throttle 1 s | 2,274 | 2,274 | 4,251 | 4,251 | +0.23° | 0° |
+| Full throttle 3 s, full brake 0.5 s | 4,144 | 4,144 | 2,559 | 2,559 | −0.38° | 0° |
+| Full throttle 4 s, coast with full right steering 0.75 s | 4,897 | 1,656 | 5,145 | 2,619 | +0.01° | +0.85° |
+
+Straight-line outputs were 3.475 s to the first tick crossing 100 km/h, then 2.042 s and 27.92 m to stop under full braking. A separate 20 s acceleration reached 250.35 km/h. These are prototype results with nominal settings.
+
+### Local verification
+
+- Node 24.24.0, clean offline `npm ci` from a populated cache, JavaScript syntax checks and `npm run build` passed. Dependency pins and the Phase 1 reference are unchanged.
+- `npm test` passed **54/54**. Ten additional cases cover static and steady moment balance, damper sign, bump stops, contact loss and recovery, acceleration, braking, mirrored cornering, four pad inputs, 30/60/120 FPS determinism, reset and powered turn recovery. The additional 72,000-step stress run with overlapping bumps exercised 175 unloaded wheel samples, with absolute total-load error below 1e−8 N.
+- `GT3_CHROMIUM_PATH=/tmp/chromium npm run test:browser` passed **4/4** using local Chromium 158.0.8127.0 and software WebGL 2. Desktop 960×640 used mouse and keyboard. Emulated mobile contexts covered 390×844 with simultaneous touch, 844×390 and 480×320 with compact resize checks. No failed requests, page errors or external requests.
+- Isolated WebGL changes at 480×320 affected 6,000 pixels for pitch, 6,196 for roll, 2,495 for heave and 293 for the front right pad. Each wheel rotation changed 102–267 pixels. Separate probes across 40 viewport sizes found no off-screen or overlapping HUD, panel or driving controls. Rechecked screenshots after moving the panel clear of the car at 480×421 and 320×480.
+- The independent PR #2 review script passed **6/6** groups including all 14 steering scenarios, automatic shifts, visible wheel spin and compact HUD checks.
+- Physical Android/iOS hardware and real-car data remain untested. See [model assumptions](SUSPENSION.md) for vertical force balance and prescribed hub motion. No CI, paid services or deployment enabled.

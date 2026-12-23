@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { CAR } from '../physics/engine.js';
+import { SUSPENSION } from '../physics/suspension.js';
 import { createVehicle } from './vehicle.js';
 
 export const VIEWS = Object.freeze(['Right', 'Rear', 'Left']);
@@ -39,7 +41,7 @@ export function createRenderer(canvas) {
   const light = new THREE.DirectionalLight(0xffffff, 2);
   light.position.set(-6, 10, 4);
   scene.add(light, new THREE.HemisphereLight(0xffffff, 0x444444, 2));
-  const { car, wheelVisuals } = createVehicle();
+  const { car, body, wheelVisuals } = createVehicle();
   scene.add(car);
   let width = 0, height = 0;
   return { draw(state, view = VIEWS[0]) {
@@ -50,8 +52,14 @@ export function createRenderer(canvas) {
     }
     car.position.set(state.x, 0, state.z);
     car.rotation.y = -state.heading;
+    body.position.y = SUSPENSION.cgHeight - state.suspension.heave;
+    body.rotation.set(state.suspension.pitch, 0, state.suspension.roll);
     for (const wheel of state.wheels) {
       const visual = wheelVisuals[wheel.id];
+      visual.pivot.position.y = CAR.wheelRadius + wheel.padHeight;
+      visual.pad.visible = wheel.padHeight > 0;
+      visual.pad.position.y = wheel.padHeight / 2;
+      visual.pad.scale.y = wheel.padHeight;
       visual.pivot.rotation.y = -wheel.steerAngle;
       visual.roll.rotation.x = -wheel.angle;
     }

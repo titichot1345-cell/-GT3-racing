@@ -1,9 +1,17 @@
 import * as THREE from 'three';
+import { SUSPENSION } from '../physics/suspension.js';
 import { CAR, WHEEL_LAYOUT } from '../physics/engine.js';
 
 // The arches and wheel pivots share the contact model's axle positions.
 export function createVehicle() {
   const car = new THREE.Group();
+  // Rotate the shell about its centre of mass. Hubs and shadow stay on
+  // separate branches so body roll cannot pull the tyres off the surface.
+  const body = new THREE.Group(), frame = new THREE.Group();
+  body.position.y = SUSPENSION.cgHeight;
+  frame.position.y = -SUSPENSION.cgHeight;
+  car.add(body);
+  body.add(frame);
   const paint = new THREE.MeshStandardMaterial({ color: 0xdb2335, roughness: .45 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x213245, roughness: .25 });
   const trim = new THREE.MeshStandardMaterial({ color: 0x20262e });
@@ -40,7 +48,7 @@ export function createVehicle() {
       depth: width, bevelEnabled: false, curveSegments: 8
     });
     geometry.translate(0, 0, -width / 2).rotateY(-Math.PI / 2);
-    mesh(car, geometry, material);
+    mesh(frame, geometry, material);
   }
 
   const shell = new THREE.Shape();
@@ -62,7 +70,7 @@ export function createVehicle() {
   }
   shell.closePath();
   profile(shell, 1.88, paint);
-  box(car, trim, 0, .42, 0, 1.10, .60, 4.24);
+  box(frame, trim, 0, .42, 0, 1.10, .60, 4.24);
   const cabin = new THREE.Shape();
   cabin.moveTo(-1.08, .75);
   cabin.lineTo(-.34, 1.20);
@@ -70,19 +78,20 @@ export function createVehicle() {
   cabin.lineTo(1.34, .79);
   cabin.closePath();
   profile(cabin, 1.49, glass);
-  box(car, paint, 0, 1.215, .1, 1.53, .05, .94);
-  box(car, trim, 0, .16, -.14, 1.93, .085, 1.97);
-  box(car, trim, 0, .31, 2.18, 1.78, .24, .11);
-  box(car, trim, 0, .58, 2.19, 1.80, .13, .08);
-  box(car, trim, 0, 1.13, 1.96, 1.95, .065, .3);
+  box(frame, paint, 0, 1.215, .1, 1.53, .05, .94);
+  box(frame, trim, 0, .16, -.14, 1.93, .085, 1.97);
+  box(frame, trim, 0, .31, 2.18, 1.78, .24, .11);
+  box(frame, trim, 0, .58, 2.19, 1.80, .13, .08);
+  box(frame, trim, 0, 1.13, 1.96, 1.95, .065, .3);
   for (const side of [-1, 1]) {
-    box(car, trim, side * .54, .94, 1.93, .042, .4, .12);
-    box(car, trim, side * .97, 1.13, 1.96, .035, .17, .34);
-    box(car, lamps, side * .61, .59, 2.235, .49, .052, .018);
-    box(car, paint, side * .745, .99, .43, .038, .42, .075);
+    box(frame, trim, side * .54, .94, 1.93, .042, .4, .12);
+    box(frame, trim, side * .97, 1.13, 1.96, .035, .17, .34);
+    box(frame, lamps, side * .61, .59, 2.235, .49, .052, .018);
+    box(frame, paint, side * .745, .99, .43, .038, .42, .075);
   }
 
   const wheelVisuals = {};
+  const padMaterial = new THREE.MeshStandardMaterial({ color: 0x33d9c6 });
   const tyre = new THREE.CylinderGeometry(r, r, .28, 32).rotateZ(Math.PI / 2);
   const rim = new THREE.CylinderGeometry(.222, .222, .29, 24).rotateZ(Math.PI / 2);
   const lip = new THREE.TorusGeometry(.22, .013, 6, 32).rotateY(Math.PI / 2);
@@ -100,7 +109,9 @@ export function createVehicle() {
     box(roll, marker, face * 1.05, .19, 0, .03, .20, .06);
     pivot.add(roll);
     car.add(pivot);
-    wheelVisuals[w.id] = { pivot, roll };
+    const pad = box(car, padMaterial, w.lateral, 0, -w.longitudinal, .48, 1, .68);
+    pad.visible = false;
+    wheelVisuals[w.id] = { pivot, roll, pad };
   }
-  return { car, wheelVisuals };
+  return { car, body, wheelVisuals };
 }
