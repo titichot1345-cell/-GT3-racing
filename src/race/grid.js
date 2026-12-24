@@ -1,8 +1,8 @@
-import { vehicleFor, FORMULA } from '../physics/vehicles.js';
+import { isFormula } from '../physics/vehicles.js';
 
 export const gridModes = Object.freeze(['class', 'mixed']);
 export const gridMode = value => gridModes.includes(value) ? value : 'class';
-export const raceClass = title => vehicleFor(title) === FORMULA ? 'Formula' : 'GT3';
+export const raceClass = title => isFormula(title) ? 'Formula' : 'GT3';
 
 // The garage roster and the race entry list are separate. A class race fills
 // up to four entries from available same-class cars, then independent copies.
@@ -29,7 +29,14 @@ export function prepareGrid(fleet, cloneModel, gridSize = 4) {
     if (!selected) throw new Error('Invalid car selection');
     const group = gridMode(mode) === 'mixed' ? fleet : groups.get(raceClass(selected.title));
     const offset = group.indexOf(selected);
-    return [...group.slice(offset), ...group.slice(0, offset)];
+    const ordered=[...group.slice(offset), ...group.slice(0, offset)];
+    if(gridMode(mode)==='mixed' && ordered.length>gridSize){
+      const opposite=ordered.find(m=>raceClass(m.title)!==raceClass(selected.title));
+      const field=ordered.slice(0,gridSize);
+      if(opposite&&!field.includes(opposite))field[gridSize-1]=opposite;
+      return field;
+    }
+    return ordered.slice(0,gridSize);
   }
   return { renderFleet, lineup };
 }

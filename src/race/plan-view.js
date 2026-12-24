@@ -1,3 +1,4 @@
+import { designFor } from '../renderer/race-car.js';
 // Project the exact contact ribbons into metre-space Canvas paths once.
 // All scenery precedes the road mask, so no sprite can occlude asphalt.
 export const planModes = ['ไล่ตาม 2D','มุมกว้าง','ระยะใกล้','ทิศเหนือ','มุมสนาม'];
@@ -55,28 +56,35 @@ function object(ctx,o) {
   ctx.restore();
 }
 
-function vehicle(ctx,p,formula,color,brake) {
+function vehicle(ctx,p,design,color,brake) {
   ctx.save(); ctx.translate(p.x,p.z); ctx.rotate(p.heading);
-  rect(ctx,'#15233288',-.78,-2,2,4.7);
-  for(const x of [-1,.59]) for(const z of [-1.85,1]) rect(ctx,'#131c26',x,z,.41,.86);
-  if(formula){
-    rect(ctx,'#192534',-.98,-2.55,1.96,.44);
-    rect(ctx,color,-.18,-2.43,.36,4.5);
-    rect(ctx,color,-.7,-.65,1.4,1.85);
-    disk(ctx,'#182333',0,-.12,.42); disk(ctx,'#ffbe33',0,-.1,.24);
-  } else {
-    rect(ctx,'#152434',-.94,-2.32,1.88,4.64);
-    rect(ctx,color,-.88,-2.24,1.76,4.48);
-    rect(ctx,'#18364b',-.79,-1.26,1.58,2.67);
-    rect(ctx,'#548598',-.72,-1.2,1.44,.28);
-    rect(ctx,color,-.65,-.47,1.3,1.27);
-    rect(ctx,'#fff7dc',-.12,-2.21,.24,.89);
+  const w=design.width/2,L=design.length/2, f=design.formula, c=design.cabin;
+  const body=(points,fill,stroke='#152434',width=.045)=>{
+    ctx.beginPath();points.forEach(([x,z],i)=>i?ctx.lineTo(x,z):ctx.moveTo(x,z));ctx.closePath();
+    ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=width;ctx.strokeStyle=stroke;ctx.stroke();
+  };
+  ctx.fillStyle='#12213266';ctx.beginPath();ctx.ellipse(.16,.20,w*1.12,L*1.05,0,0,Math.PI*2);ctx.fill();
+  for(const x of [-w,w-.31])for(const z of [-L*.64,L*.59])rect(ctx,'#101722',x,z-.32,.31,.68);
+  if(f){
+    rect(ctx,'#182433',-w,-L+.1,w*2,.37+design.style*.17);
+    body([[-.17,-L+.12],[.17,-L+.12],[w*.33,-.75],[w*.77,-.45],[w*.72,.6],[.3,L-.35],[-.3,L-.35],[-w*.72,.6],[-w*.77,-.45],[-w*.33,-.75]],color);
+    body([[-.29,-.42],[.29,-.42],[.24,.44],[-.24,.44]],'#162635');
+    disk(ctx,'#d9edf5',0,-.05,.16);
+    rect(ctx,'#243442',-w*.95,L-.39,w*1.9,.29);
+  }else{
+    const taper=.74+design.nose*.17;
+    body([[-w*taper,-L], [w*taper,-L],[w,-L+.42],[w*.95,-.18],[w,L-.48],[w*.80,L],[-w*.80,L],[-w,L-.48],[-w*.95,-.18],[-w,-L+.42]],color);
+    body([[-w*.64,c-1],[w*.64,c-1],[w*.69,c+.95],[-w*.69,c+.95]],'#1f3546');
+    body([[-w*.58,c-.58],[w*.58,c-.58],[w*.56,c+.43],[-w*.56,c+.43]],color);
+    rect(ctx,'#91bdce',-w*.60,c-.91,w*1.2,.11);
+    rect(ctx,'#17242b',-w*.11,-L+.42,w*.22,.35+design.style*.25);
+    for(const x of [-w*.80,w*.48]){
+      rect(ctx,'#f1fbdf',x,-L+.12,w*.30,.13+design.style*.08);
+      rect(ctx,brake?'#ff383a':'#8f3238',x,L-.16,w*.30,.10);
+    }
+    rect(ctx,'#202b35',-w*.98,L-.39,w*1.96,.25+design.style*.12);
+    rect(ctx,'#aeb9be',-w*.92,L-.42,w*1.84,.045);
   }
-  for(const x of [-.85,.48]){
-    rect(ctx,'#ffffd7',x,-2.2,.37,.16);
-    rect(ctx,brake?'#ff2631':'#782731',x,1.8,.37,.22);
-  }
-  rect(ctx,'#152332',-.97,2.05,1.94,.23);
   ctx.restore();
 }
 
@@ -107,7 +115,7 @@ export function createPlanView(canvas,pack) {
     const zoom=Math.min(width,height)/camera.span;
     const radius=Math.hypot(width,height)/zoom/2;
     ctx.setTransform(1,0,0,1,0,0);
-    rect(ctx,'#83bd52',0,0,width,height);
+    rect(ctx,pack.plan.background??'#83bd52',0,0,width,height);
     ctx.translate(width/2,height/2); ctx.scale(zoom,zoom); ctx.rotate(-camera.heading);
     ctx.translate(-camera.x,-camera.z);
     ctx.strokeStyle='#5b994b'; ctx.lineWidth=2; ctx.stroke(lake);
@@ -131,8 +139,8 @@ export function createPlanView(canvas,pack) {
     }
     for(let i=race.cars.length-1;i>=0;i--){
       const car=race.cars[i],p=i?pack.course.at(car.distance,car.offset):s;
-      if(near(p,4))vehicle(ctx,p,/formula|04/i.test(models[i].title),
-        ['#dbff42','#ff6045','#64d9fc','#ffb132'][i%4],!i && s.longitudinalAccel<-2);
+      if(near(p,4))vehicle(ctx,p,designFor(models[i].title),
+        models[i].design ? '#'+models[i].design.color.toString(16).padStart(6,'0') : ['#dbff42','#ff6045','#64d9fc','#ffb132'][i%4],!i && s.longitudinalAccel<-2);
     }
     ctx.setTransform(1,0,0,1,0,0);
     if(light!=='day')rect(ctx,light==='sunset'?'#fa852122':'#22456729',0,0,width,height);

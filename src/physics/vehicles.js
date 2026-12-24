@@ -59,8 +59,27 @@ export const FORMULA = setup({
 });
 
 export function vehicleFor(title = '') {
+  if(Object.hasOwn(raceVariants,title))return raceVariants[title];
   if (/Porsche| 0[23]$/i.test(title)) return PORSCHE;
   if (/Formula|\bF1\b| 04$/i.test(title)) return FORMULA;
   if (/AMG| 01$/i.test(title)) return AMG;
   return CAR;
 }
+
+// Original fictional race-car variants. These are illustrative simcade
+// specifications, not licensed OEM models or independently measured data.
+const variant=(base,id,powerKW,mass,wheelbase,changes={})=>Object.freeze({
+  ...base,id,powerKW,mass,wheelbase,...changes,
+  curve:Object.freeze(base.curve.map(([rpm,nm])=>Object.freeze([rpm,nm*powerKW/base.powerKW])))
+});
+export const raceVariants=Object.freeze({
+  'Apex V8-R':variant(AMG,'apex',410,1355,2.69,{rearLoadFraction:.51,liftArea:2.5,yawInertia:2210}),
+  'Vortex R600':variant(AMG,'vortex',427,1420,2.81,{rearLoadFraction:.48,dragArea:1.15,yawInertia:2480}),
+  'Falcon GT-R':variant(AMG,'falcon',416,1370,2.73,{grip:1.42,liftArea:2.75,yawInertia:2300}),
+  'Orion RS':variant(PORSCHE,'orion',408,1310,2.57,{rearLoadFraction:.57,liftArea:2.86,yawInertia:1880}),
+  'Nyx GT3':variant(PORSCHE,'nyx',418,1335,2.64,{engine:'Flat-6',grip:1.44,dragArea:1.03,yawInertia:1990}),
+  'Tempest GT3':variant(AMG,'tempest',420,1385,2.78,{rearLoadFraction:.54,liftArea:2.92,yawInertia:2360}),
+  'Formula Helix':variant(FORMULA,'helix',735,798,3.65,{liftArea:5.4,dragArea:1.21,yawInertia:1550}),
+  'Formula Zenith':variant(FORMULA,'zenith',750,805,3.74,{liftArea:5.83,dragArea:1.32,yawInertia:1600})
+});
+export const isFormula=title=>vehicleFor(title).sound==='hybrid';

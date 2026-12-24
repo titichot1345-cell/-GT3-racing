@@ -15,6 +15,9 @@ import { createMonitor } from './performance.js';
 import { settings } from './settings.js';
 import { controls } from './controls.js';
 import { prepareGrid, gridMode, raceClass } from './grid.js';
+import { difficultyLevel } from './ai.js';
+import { eventMode, qualifyGrid, createChampionship, scoreRound, championshipStandings, nextRound } from './events.js';
+import { mappedCircuits } from './mapped-data.js';
 
 const el = id => document.getElementById(id);
 const input = controls();
@@ -53,7 +56,16 @@ function lockSetup(locked) {
   el('stintOptions').disabled = locked;
   el('stintHelp').textContent = locked ? 'กลับไปเลือกรถเพื่อเปลี่ยนการตั้งค่าก่อนเริ่มแข่ง' : 'เลือกก่อนเริ่มแข่ง • ไม่บังคับเข้าพิต';
 }
-let preview, solo = false, chosenLaps = 1, chosenGrid = 'class';
+let preview, solo = false, chosenLaps = 1, chosenGrid = 'class', difficulty='normal', chosenEvent='sprint';
+let activeEvent='sprint', qualifying=null, series=null;
+try { difficulty=difficultyLevel(localStorage.getItem('gt3-difficulty')); } catch {}
+el('difficulty').value=difficulty;
+el('difficulty').onchange=()=>{
+  difficulty=difficultyLevel(el('difficulty').value);
+  try { localStorage.setItem('gt3-difficulty',difficulty); } catch {}
+};
+el('eventMode').onchange=()=>{chosenEvent=eventMode(el('eventMode').value);};
+
 try { chosenGrid = gridMode(localStorage.getItem('gt3-grid')); } catch { /* optional */ }
 el('classGrid').value = chosenGrid;
 el('classGrid').onchange = () => {
@@ -182,7 +194,7 @@ function minimap(course) {
 }
 
 function updateRecordingIndicator() {
-  const count = 'CAR  0' + (selected + 1) + ' / 0' + pack.fleet.length;
+  const count = 'CAR  ' + String(selected+1).padStart(2,'0') + ' / ' + String(pack.fleet.length).padStart(2,'0');
   el('counter').textContent = hasRecording() ? count + '   •   ONBOARD' : count;
 }
 function selectCar(change, single = false) {
@@ -191,13 +203,13 @@ function selectCar(change, single = false) {
   selected = (selected + change + pack.fleet.length) % pack.fleet.length;
   models = pack.grid.lineup(selected, chosenGrid);
   el('classGrid').querySelector('[value=class]').textContent = raceClass(models[0].title) + ' · คลาสเดียวกัน';
-  el('classGrid').querySelector('[value=mixed]').textContent = 'รวมคลาส · ' + pack.fleet.length + ' คัน';
+  el('classGrid').querySelector('[value=mixed]').textContent = 'รวมคลาส · ' + Math.min(pack.fleet.length,4) + ' คัน';
   race = createRace(pack.course, single ? 1 : models.length, models, single ? 1 : chosenLaps);
   race.session.assist = assist;
   setupLabel();
   race.physics.configure({abs:options.abs,tc:options.tc});
   updateRecordingIndicator();
-  el('model').textContent = titles[models[0].title] ?? models[0].title;
+  el('model').textContent = titles[models[0].title] ?? models[0].design?.label ?? models[0].title;
   el('assist').setAttribute('aria-pressed', String(assist));
   const car = race.physics.car;
   el('specs').hidden = !car.curve;
@@ -213,7 +225,7 @@ function garage() {
   el('garage').hidden = false;
   selectCar(0);
 }
-async function load(files, circuit = files ? 'imported' : 'club') {
+async function load(files, circuit = files ? 'imported' : 'club', keepSelection=null) {
   if(mode==='loading'&&pack) return;
   const priorMode=mode;
   mode='loading';
@@ -238,12 +250,13 @@ async function load(files, circuit = files ? 'imported' : 'club') {
     view = pack.plan ? createPlanView(el('plan'), pack) : createView(el('world'), pack);
     view.configure(monitor.configure(options.quality, performance.now() - began), sceneLight());
     paintMap = minimap(pack.course);
-    selected = 0;
+    selected = keepSelection===null?0:Math.min(keepSelection,pack.fleet.length-1);
     el('name').textContent = pack.title === 'Spa-1992-Mobile' ? 'Spa-Francorchamps' : pack.title;
     el('details').textContent = (pack.title === 'Spa-1992-Mobile' ? '1992  •  ' : '') +
-      (pack.course.length / 1000).toFixed(circuit==='albert'?3:2) + ' กม.  /  ' + (circuit==='albert'?'14 โค้ง  /  ':'') + pack.fleet.length + ' คัน';
+      (pack.course.length / 1000).toFixed(circuit==='albert'||Object.hasOwn(mappedCircuits,circuit)?3:2) + ' กม.  /  ' + (circuit==='albert'?'14 โค้ง  /  ':Object.hasOwn(mappedCircuits,circuit)?mappedCircuits[circuit].turns+' โค้ง  /  ':'') + pack.fleet.length + ' คัน';
     el('prev').hidden = el('next').hidden = pack.fleet.length < 2;
     garage();
+    return true;
   } catch (error) {
     if (view) {
       mode=priorMode;
@@ -265,18 +278,24 @@ el('exportStats').onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 };
-function start(single) {
+function start(single, event=single?'solo':'sprint') {
   historySamples.length = ticks = windowTime = 0;
   el('exportStats').hidden = true;
   view.resetCamera();
   solo = single;
+  activeEvent=event;
+  el('retry').hidden=false;
+  el('nextSession').hidden=true;
+  el('champScores').hidden=true;
+  el('exit').textContent=event==='championship'||event==='champQual'?'ออกจากแชมเปียนชิพ':'เลือกรถ';
   selectCar(0, single);
-  race = createRace(pack.course, single ? 1 : models.length, models, single ? 1 : chosenLaps, options);
+  race = createRace(pack.course, single ? 1 : models.length, models, single ? 1 : chosenLaps, options,
+    {difficulty,gridOrder:event==='qualified'||event==='championship'?qualifying?.order:undefined});
   race.session.assist = assist;
   race.physics.configure({abs:options.abs,tc:options.tc});
   lockSetup(true);
   const category = chosenGrid === 'mixed' && !single ? 'MIXED' : raceClass(models[0].title).toUpperCase();
-  el('sessionType').textContent = category + (single ? ' / SOLO' : ' / ' + race.session.totalLaps + ' LAP');
+  el('sessionType').textContent = category + (event==='qualifying'?' / QUALIFYING':event==='championship'||event==='champQual'?' / ROUND '+(series.round+1)+' / '+series.tracks.length+(event==='champQual'?' / QUALIFYING':''):single ? ' / SOLO' : ' / ' + race.session.totalLaps + ' LAP');
   el('garage').hidden = el('overlay').hidden = true;
   el('hud').hidden = false;
   countdown = 3;
@@ -295,11 +314,40 @@ function pause(finish = false) {
   el('overlay').hidden = false;
   el('resume').hidden = finish;
   el('raceResults').hidden = !finish;
+  el('nextSession').hidden=true;
+  el('champScores').hidden=true;
+  if(finish && activeEvent==='championship')race.completeRivals();
   if (finish) resultTables();
   const result = solo ? 'จบรอบทดสอบ' : 'อันดับ ' + race.session.position + ' / ' + models.length;
   el('result').textContent = finish ? result : 'หยุดชั่วคราว';
   el('summary').textContent = finish ? 'เวลารวม  ' + fmt(race.player.finish) + '  •  รอบดีที่สุด  ' + lapStr(race.player.timing.best) :
     'ใช้ลูกศรหรือ WASD ขับรถ • C เปลี่ยนกล้อง • R คืนรถ • H เปิดหรือปิดตัวช่วย';
+  if(finish && (activeEvent==='qualifying'||activeEvent==='champQual')){
+    qualifying=qualifyGrid(pack.course,models,race.player.timing.best,difficulty,options.weather==='wet'?COMPOUNDS.wet.wet:1);
+    el('result').textContent='QUALIFYING • P'+qualifying.position;
+    const rows=el('classification');rows.replaceChildren();
+    qualifying.order.forEach((entry,i)=>{
+      const tr=rows.insertRow();tr.classList.toggle('highlighted',entry===0);
+      for(const str of [(i+1)+'. '+(titles[models[entry].title]??models[entry].design?.label??models[entry].title)+' #'+(entry+1), '1',Number.isFinite(qualifying.times[entry])?fmt(qualifying.times[entry]):'DNF'])tr.insertCell().textContent=str;
+    });
+    el('nextSession').textContent='เริ่มแข่งจากกริด P'+qualifying.position;
+    el('nextSession').hidden=false;
+  }
+  if(finish && activeEvent==='championship'){
+    const order=race.standings().map(car=>race.cars.indexOf(car));
+    scoreRound(series,order,order.filter(i=>race.cars[i].finish!==null));
+    const rows=el('championshipScores');rows.replaceChildren();
+    championshipStandings(series).forEach((entry,i)=>{
+      const row=rows.insertRow();
+      for(const str of [(i+1)+'. '+(titles[models[entry].title]??models[entry].design?.label??models[entry].title)+' #'+(entry+1),series.points[entry],series.wins[entry]])row.insertCell().textContent=str;
+    });
+    el('champScores').hidden=false;
+    el('retry').hidden=true;
+    el('nextSession').textContent='สนามถัดไป';
+    el('nextSession').hidden=series.round+1>=series.tracks.length;
+    if(el('nextSession').hidden)el('result').textContent='CHAMPIONSHIP • P'+(championshipStandings(series).indexOf(0)+1);
+    el('summary').textContent+=' • คะแนนสะสม '+series.points[0];
+  }
 }
 function resume() {
   if (mode !== 'paused') return;
@@ -330,7 +378,7 @@ function hud() {
   el('bestLap').textContent = lapStr(timing.best);
   el('lastLap').hidden = timing.last === null;
   el('lastLap').textContent = timing.last === null ? '' : 'รอบก่อน ' + fmt(timing.last);
-  el('rank').textContent = solo ? 'SOLO' : 'P' + race.session.position + ' / ' + models.length;
+  el('rank').textContent = activeEvent==='qualifying'||activeEvent==='champQual'?'QUALI':solo ? 'SOLO' : 'P' + race.session.position + ' / ' + models.length;
   el('clock').textContent = fmt(race.session.time);
   el('cameraMode').hidden=performance.now()>cameraNoticeUntil;
   el('notice').textContent = countdown > 0 ? Math.ceil(countdown) : race.session.time < .85 ? 'GO' :
@@ -425,16 +473,37 @@ el('trackChoice').onchange=()=>load(sourceFiles,el('trackChoice').value);
 el('specs').onclick = () => showSpecs(race.physics.car, el('model').textContent);
 el('next').onclick = () => selectCar(1);
 el('prev').onclick = () => selectCar(-1);
-el('start').onclick = () => start(false);
+el('start').onclick = async () => {
+  if(mode!=='garage')return;
+  qualifying=null;series=null;
+  if(chosenEvent==='qualifying')return start(true,'qualifying');
+  if(chosenEvent==='championship'){
+    series=createChampionship(currentCircuit,models.length);
+    const keep=selected;
+    if(currentCircuit!==series.tracks[0] && !(await load(sourceFiles,series.tracks[0],keep))){series=null;return;}
+    return start(true,'champQual');
+  }
+  start(false);
+};
+el('nextSession').onclick=async()=>{
+  if(mode!=='finished')return;
+  if(activeEvent==='qualifying'&&qualifying)return start(false,'qualified');
+  if(activeEvent==='champQual'&&qualifying)return start(false,'championship');
+  if(activeEvent==='championship'&&series&&nextRound(series)){
+    const keep=selected;
+    if(await load(sourceFiles,series.tracks[series.round],keep)){qualifying=null;start(true,'champQual');}
+    else { series.round--;mode='finished';el('overlay').hidden=false;el('garage').hidden=true; }
+  }
+};
 el('quickSolo').onclick = () => start(true);
-el('retry').onclick = () => start(solo);
+el('retry').onclick = () => start(solo,activeEvent);
 el('solo').onclick = () => {
   el('specSheet').close();
   start(true);
 };
 el('pause').onclick = () => pause();
 el('resume').onclick = resume;
-el('exit').onclick = garage;
+el('exit').onclick = ()=>{series=null;qualifying=null;garage();};
 el('view').onclick = () => {
   cameraMode=(cameraMode+1)%cameraModes.length;
   view.resetCamera();

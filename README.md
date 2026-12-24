@@ -1,13 +1,28 @@
 # GT3 Racing
 A new, original web-native GT3-inspired racing simulator. Three.js r180 / WebGL 2 handles rendering; JavaScript implements the simulation independently. No legacy game code or proprietary game engine.
 
+## V2 — Racing expansion
+
+The garage offers twelve original procedural car designs (nine GT3, three
+Formula) and four built-in circuits (Albert Park, Club, Monza, Silverstone).
+The added real-circuit options are top-down 2D cartoon environments derived
+from MIT-licensed map coordinates. Cars use bespoke illustrative profiles,
+not licensed manufacturer meshes or calibrated OEM data. Grids still cap
+at four entries to limit main-thread and audio costs.
+
+Choose Rookie, Normal or Pro under **ความยาก AI**. **รูปแบบ** selects
+Quick Race, Qualifying (one flying lap, followed by a race on its qualifying
+grid), or a three-round Championship (Albert, Monza, Silverstone, with
+qualifying on each round). Championship scoring uses 25/18/15/12 points for
+the four finishers; results remain in the active session, not an online
+service or persisted season save.
+
 ## V2 — Class-matched racing grids
 
 Choose **คู่แข่ง** (opponents) in the garage. The default class-matched grid
 uses four entries from the selected GT3 or Formula class, filling missing
 opponents with separate copies of available cars. **รวมคลาส** restores the
-original mixed grid. The garage still has its original four selectable
-built-in cars; class matching does not unlock additional vehicle designs.
+original mixed grid. The expanded garage retains the original four selectable cars; class matching does not unlock additional vehicle designs.
 Solo practice and imported vehicle packs remain supported.
 
 ## Phase 12 — Real Formula engine recording

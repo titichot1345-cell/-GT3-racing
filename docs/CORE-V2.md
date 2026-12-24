@@ -139,3 +139,71 @@ three-lap session) completed first flying laps in 161.48–163.88 simulated
 seconds for the four-entry GT3 group, and 128.15–131.64 s for the Formula
 group. Both recorded zero player contacts. These are model-level checks,
 not measured real-car lap times or human playtest difficulty.
+
+## Racing expansion — difficulty, roster, mapped tracks and events
+
+Three pace choices use bounded factors of the existing corner/braking plan:
+Rookie is 88% of Normal, Pro is 105.5% of Normal capped at the plan itself.
+The race engine applies the chosen setting to opponents, including their
+isolated qualifying laps; it does not modify player mass, grip or power.
+On Albert Park with equal Porsche profiles, the isolated flying-lap ranges
+were 175.329–181.027 s (Rookie), 159.634–164.435 s (Normal), and
+157.372–158.303 s (Pro).
+
+The roster now has twelve built-in entries: the original four plus Apex
+V8-R, Vortex R600, Falcon GT-R, Orion RS, Nyx GT3, Tempest GT3, Formula Helix
+and Formula Zenith. Their fictional setups derive from existing illustrative
+GT3/Formula profiles and retain power caps. A new sculpted procedural renderer
+uses metric wheel positions, curved cross-section meshes, separate cabins,
+lights, splitters, aero wings and Formula open wheels. Canvas cars use
+matching design proportions and colors. The geometry is stylized and not
+a licensed or photorealistic OEM model. Three.js remains race rendering only;
+the physics lab model was not changed. LOD meshes are generated lazily for
+visible cars, and the active field remains at most four cars. The existing
+three audio profiles are reused; no new recording assets added.
+
+New circuits are Monza (5,793 m; 11 turns) and Silverstone (5,891 m; 18 turns).
+Centerlines were obtained from Tomislav Bacinger's MIT-licensed
+[f1-circuits](https://github.com/bacinger/f1-circuits) repository:
+`circuits/it-1922.geojson` and `circuits/gb-1948.geojson`. See the full
+[license](ALBERT-PARK-DATA-LICENSE.md). Reference dimensions:
+[Monza F1 guide](https://www.formula1.com/it-IT/latest/article/circuit-guide-everything-you-need-to-know-about-the-autodromo-nazionale-monza.51PKqBRlxNs0fzLWQzsnd0)
+and [Silverstone F1 guide](https://www.formula1.com/it-IT/latest/article/circuit-guide-everything-you-need-to-know-about-silverstone-2026.5Sl0O8g393enBWVIkjRzOr).
+The polyline is projected into metre coordinates, relaxed near acute map
+vertices and resampled/normalized to reference length. This is not laser
+survey data: real widths, camber, heights, pit layouts and scenery are not
+verified. New tracks use flat elevation, illustrative width and original
+2D scenery; no Albert lake or fabricated drivable pit lane is added.
+Interior asphalt validation at 1 m increments, centre and ±85% half-width,
+found zero non-road probes on both new tracks (35,052 probes combined).
+No track artwork or proprietary game assets were copied.
+
+In Qualifying the player completes one timed flying lap; AI separately
+run the same lightweight course controller and gate clocks. The resulting
+times rank the entries into actual start slots, while the player's physics
+solver and model remain index zero. The following race uses the selected
+lap count and qualified grid. The Championship rotates the three mapped
+circuits beginning at the selected mapped circuit (Albert by default),
+with qualifying before every round. Entries remain the same, the points
+table awards 25/18/15/12 to finishers, and ties are broken by wins then
+entry order. AI still racing after the player finishes complete their race
+with the same controller and remaining time; the player's finish clock
+isn't altered. Duplicate scoring is rejected. Exiting the event discards
+the current in-memory season; save/resume across reload and multiplayer
+are not implemented.
+
+Deterministic full Championship check: four original GT3 variants, Normal,
+auto fuel/slick, full throttle with default assistance, one race lap per
+round. All twelve race entries completed:
+| Circuit | Player qualifying | Grid | Race position | Player contacts |
+| --- | ---: | ---: | ---: | ---: |
+| Albert Park | 157.491 s | 1 | 2 | 0 |
+| Monza | 143.799 s | 1 | 2 | 1 |
+| Silverstone | 172.703 s | 1 | 2 | 0 |
+
+Final points by entry: 54, 36, 45, 75; player second. These results are from
+the deterministic simulation, not a physical-device or human difficulty
+test. The one Monza contact is a remaining tuning observation, not a
+critical crash. Browser smoke checks launch of both new circuits, difficulty
+selection, qualifying and Championship; the full-season test above exercises
+the simulation and scoring, not interactive completion of an entire season.

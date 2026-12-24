@@ -68,8 +68,9 @@ export function createView(canvas, pack) {
     const { car,body,wheelVisuals } = model;
     model.bodyHome=body.position.clone();
     for(const w of Object.values(wheelVisuals))w.home=w.pivot.position.clone();
-    model.levels = model.lodSource?.levels ? model.lodSource.levels.map(mesh=>mesh.clone()) : carLevels(car);
-    scene.add(car, ...model.levels);
+    model.levels = [];
+    car.visible=false;
+    scene.add(car);
     if (car.userData.kind === 'vehicle') {
       const pad = contactPad(model);
       model.pad = pad;
@@ -125,6 +126,14 @@ export function createView(canvas, pack) {
       const visible = !i || (!garage && distance < 245);
       const d = distance / (scale < .75 ? .67 : quality.lod);
       const tier = d < (scale < .75 ? 7 : 12) ? -1 : d < 30 ? 0 : d < 80 ? 1 : d < 150 ? 2 : 3;
+      // The expanded garage roster is not the active race grid. Generate
+      // detail meshes only when a member first becomes visible in a race.
+      if (visible && !levels.length) {
+        car.visible=true;
+        const source=models[i].lodSource;
+        levels.push(...(source?.levels?.length?source.levels.map(mesh=>mesh.clone()):carLevels(car)));
+        levels.forEach(level=>{level.visible=false;scene.add(level);});
+      }
       car.visible = visible && tier < 0;
       levels.forEach((mesh, k) => { mesh.visible = visible && tier === k; });
       if (pad) pad.visible = visible && d < 92;

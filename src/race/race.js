@@ -3,7 +3,7 @@ import { createPhysics, CAR, STEP } from '../physics/engine.js';
 import { vehicleFor } from '../physics/vehicles.js';
 import { angle, clamp } from './course.js';
 import { roadContact } from './road-contact.js';
-import { driveRival, separateRivals } from './ai.js';
+import { driveRival, separateRivals, difficultyLevel } from './ai.js';
 import { lapCount, newTiming, recordCrossings, orderedCars, trackGap } from './timing.js';
 
 function assistedInput(course, player, state, input, cars) {
@@ -34,17 +34,19 @@ function assistedInput(course, player, state, input, cars) {
     brake: Math.max(input.brake, clamp(.24 * excess, 0, .92)) };
 }
 
-export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions = null) {
+export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions = null, raceOptions = {}) {
   const totalLaps = lapCount(laps);
+  const difficulty=difficultyLevel(raceOptions.difficulty);
+  const order=Array.isArray(raceOptions.gridOrder)&&raceOptions.gridOrder.length===count&&new Set(raceOptions.gridOrder).size===count&&raceOptions.gridOrder.every(n=>Number.isInteger(n)&&n>=0&&n<count)?raceOptions.gridOrder:null;
   const specs = Array.from({ length: count }, (_, i) => vehicleFor(fleet[i]?.title));
   const physics = createPhysics(specs[0], stintOptions && {...stintOptions, distance: course.length * totalLaps}, { raceHandling: true }), state = physics.state;
   const cars = Array.from({ length: count }, (_, i) => ({
     spec: specs[i], speedAt: specs[i] === CAR ? course.speedAt : course.speedPlan(specs[i]),
-    distance: -6 - (count - i - 1) * 8, offset: i % 2 ? 1.5 : -1.5, lane: 0,
+    distance: -6 - (order ? order.indexOf(i) : count-i-1) * 8, offset: (order ? order.indexOf(i) : i) % 2 ? 1.5 : -1.5, lane: 0,
     speed: 0, finish: null, spin: 0, timing: newTiming()
   }));
   const player = cars[0], rivals = cars.slice(1);
-  const session = { time: 0, position: count, totalLaps, contacts: 0, flash: 0, assist: true };
+  const session = { time: 0, position: order?order.indexOf(0)+1:count, difficulty, totalLaps, contacts: 0, flash: 0, assist: true };
   const command={throttle:0,brake:0,steer:0};
   function place() {
     Object.assign(command,{throttle:0,brake:0,steer:0});
@@ -145,7 +147,7 @@ export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions
     session.flash = Math.max(0, session.flash - STEP);
     const weatherGrip = state.stint?.weather === "wet" ? COMPOUNDS.wet.wet : 1;
     for (let i = 1; i < count; i++) {
-      driveRival(course, cars[i], cars, i, weatherGrip, STEP);
+      driveRival(course, cars[i], cars, i, weatherGrip, STEP, difficulty);
     }
     separateRivals(course, rivals);
     updatePlayer(input);
@@ -160,5 +162,23 @@ export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions
     if (player.finish !== null) session.time = player.finish;
     session.position = orderedCars(cars).indexOf(player) + 1;
   }
-  return { physics, session, player, cars, tick, recover: place, standings: () => orderedCars(cars) };
+  function completeRivals() {
+    // Championship classification continues remaining AI after the player's
+    // finish without altering the already recorded player clock or position.
+    if(player.finish===null)return;
+    let time=session.time;
+    const weatherGrip=state.stint?.weather==='wet'?COMPOUNDS.wet.wet:1;
+    for(let step=0;step<600/STEP&&rivals.some(c=>c.finish===null);step++){
+      time+=STEP;
+      const active=rivals.filter(c=>c.finish===null);
+      for(const car of active){
+        const from=car.distance;
+        driveRival(course,car,active,cars.indexOf(car),weatherGrip,STEP,difficulty);
+        recordCrossings(car,from,time,course.length,totalLaps,STEP);
+      }
+      separateRivals(course,active);
+    }
+    session.position=orderedCars(cars).indexOf(player)+1;
+  }
+  return { physics, session, player, cars, tick, recover: place, completeRivals, standings: () => orderedCars(cars) };
 }
