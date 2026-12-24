@@ -16,6 +16,9 @@ test('build bundles exact local Three.js modules and license; local HTTP works',
     assert.deepEqual(await readFile('dist/vendor/' + file), installed);
   }
   assert.deepEqual(await readFile('dist/vendor/LICENSE'), await readFile('node_modules/three/LICENSE'));
+  assert.equal(await readFile('dist/.nojekyll', 'utf8'), '');
+  assert.deepEqual(await readFile('dist/docs/ALBERT-PARK-DATA-LICENSE.md'),
+    await readFile('docs/ALBERT-PARK-DATA-LICENSE.md'));
   const THREE = await import('../dist/vendor/three.module.min.js');
   assert.equal(THREE.REVISION, '180');
   const server = createLocalServer().listen(0, '127.0.0.1');
@@ -25,7 +28,8 @@ test('build bundles exact local Three.js modules and license; local HTTP works',
     for (const file of ['/', '/main.js', '/src/physics/engine.js', '/src/physics/tyre.js',
       '/src/physics/powertrain.js', '/src/physics/assists.js',
       '/src/physics/suspension.js', '/src/physics/phase1-reference.js', '/src/renderer/webgl.js', '/src/renderer/vehicle.js',
-      '/vendor/three.module.min.js', '/vendor/three.core.min.js']) {
+      '/vendor/three.module.min.js', '/vendor/three.core.min.js',
+      '/vendor/loaders/GLTFLoader.js', '/vendor/utils/BufferGeometryUtils.js', '/race.html']) {
       const res = await fetch(url + file);
       assert.equal(res.status, 200, file); assert.ok((await res.arrayBuffer()).byteLength > 0);
     }
