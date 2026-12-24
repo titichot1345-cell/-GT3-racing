@@ -1,4 +1,4 @@
-import { createPlanView, planModes } from './plan-view.js';
+import { createPlanView, planModes } from './plan-view.js?v=2d-r1';
 import { capture } from './diagnostics.js';
 import { installEmbedded, importBanks } from '../audio/import-banks.js';
 import { showSpecs } from './specs.js';
@@ -6,8 +6,7 @@ import { COMPOUNDS } from '../physics/stint.js';
 import { STEP } from '../physics/engine.js';
 import { createRace } from './race.js';
 import { lapCount } from './timing.js';
-import { localPack, practicePack, cloneRaceModel } from './assets.js';
-import { createView, cameraModes } from './view.js';
+import { localPack, practicePack, cloneRaceModel } from './assets.js?v=2d-r1';
 import { soundFrame, profile } from '../audio/telemetry.js';
 import { onboardPreview, previewLength, formulaPreview, formulaPreviewLength } from '../audio/onboard.js';
 import { createSound } from '../audio/output.js';
@@ -28,7 +27,7 @@ function fmt(seconds) {
 }
 const titles = { 'Porsche-2024': 'Porsche 992 GT3 R • 2024', 'AMG-GT3': 'Mercedes-AMG GT3',
   'Porsche-992': 'Porsche 992 GT3 R', 'Formula-2020': 'Mercedes F1 • 2020' };
-let pack, models, race, view, paintMap, selected = 0, assist = true, cameraMode = 0, sourceFiles, currentCircuit = 'club';
+let pack, models, race, view, paintMap, selected = 0, assist = true, cameraMode = 0, sourceFiles, currentCircuit = 'albert';
 let cameraNoticeUntil=0;
 let mode = 'loading', countdown = 0, last = 0, accumulator = 0;
 
@@ -225,7 +224,7 @@ function garage() {
   el('garage').hidden = false;
   selectCar(0);
 }
-async function load(files, circuit = files ? 'imported' : 'club', keepSelection=null) {
+async function load(files, circuit = files ? 'imported' : 'albert', keepSelection=null) {
   if(mode==='loading'&&pack) return;
   const priorMode=mode;
   mode='loading';
@@ -243,11 +242,12 @@ async function load(files, circuit = files ? 'imported' : 'club', keepSelection=
     currentCircuit=circuit;
     el('trackChoice').querySelector('[value="imported"]').hidden=!files;
     el('trackChoice').value=circuit;
-    el('trackChoice').querySelector('[value="imported"]').textContent='Spa / สนามจากไฟล์';
-    el('world').hidden = !!pack.plan;
-    el('plan').hidden = !pack.plan;
+    el('trackChoice').querySelector('[value="imported"]').textContent='สนาม 2D จากไฟล์';
+    if (!pack.plan) throw new Error('ไม่พบข้อมูลสนาม 2D');
+    el('world').hidden = true;
+    el('plan').hidden = false;
     cameraMode = 0;
-    view = pack.plan ? createPlanView(el('plan'), pack) : createView(el('world'), pack);
+    view = createPlanView(el('plan'), pack);
     view.configure(monitor.configure(options.quality, performance.now() - began), sceneLight());
     paintMap = minimap(pack.course);
     selected = keepSelection===null?0:Math.min(keepSelection,pack.fleet.length-1);
@@ -265,7 +265,7 @@ async function load(files, circuit = files ? 'imported' : 'club', keepSelection=
       el('loading').hidden = true;
       el('details').textContent = 'เปิดไฟล์ไม่ได้ • ' + error.message;
     } else {
-      el('loading').textContent = 'เปิดเกมไม่ได้ กรุณาใช้เบราว์เซอร์ที่รองรับ WebGL 2 • ' + error.message;
+      el('loading').textContent = 'เปิดเกมสนาม 2D ไม่ได้ • ' + error.message;
     }
   }
 }
@@ -437,8 +437,8 @@ function frame(now) {
         el('metrics').textContent = [
           Math.round(sample.fps) + ' FPS   ' + sample.ms.toFixed(1) + ' ms',
           Math.round(hz) + ' Hz  ' + row.yaw.toFixed(2) + ' rad/s',
-          pack.plan ? info.paths + ' PATHS' : info.triangles.toLocaleString('en') + ' TRI   ' + info.calls + ' CALLS',
-          info.width + '×' + info.height + (pack.plan ? '  2D' : '   ' + info.textures + ' TEX'),
+          info.paths + ' PATHS',
+          info.width + '×' + info.height + '  2D',
           'LOAD ' + (sample.loadTime / 1000).toFixed(2) + ' s' + (heap ? '  JS ' + Math.round(heap / 1048576) + ' MB' : '')
         ].join('\n');
       }
@@ -505,9 +505,9 @@ el('pause').onclick = () => pause();
 el('resume').onclick = resume;
 el('exit').onclick = ()=>{series=null;qualifying=null;garage();};
 el('view').onclick = () => {
-  cameraMode=(cameraMode+1)%cameraModes.length;
+  cameraMode=(cameraMode+1)%planModes.length;
   view.resetCamera();
-  el('cameraMode').textContent=pack.plan ? planModes[cameraMode] : cameraModes[cameraMode].label;
+  el('cameraMode').textContent=planModes[cameraMode];
   el('cameraMode').hidden=false;
   cameraNoticeUntil=performance.now()+1800;
 };

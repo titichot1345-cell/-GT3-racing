@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>GT3 Racing • Race Setup</title>
-  <link rel="stylesheet" href="race.css">
+  <link rel="stylesheet" href="race.css?v=2d-r1">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
 </head>
 <body>
   <canvas id="plan" hidden aria-label="สนามแข่งการ์ตูนมุมสูง 2D"></canvas>
-  <canvas id="world" aria-label="สนามแข่งสามมิติ"></canvas>
+  <canvas id="world" hidden aria-hidden="true"></canvas>
   <div id="loading" role="status">กำลังโหลดสนามและรถ…</div>
   <main id="garage" hidden>
     <header>
@@ -25,7 +25,7 @@
       <h1 id="name"></h1><div id="details"></div>
       <div class="raceFields">
       <div id="trackSetup"><label for="trackChoice">สนาม</label>
-        <select id="trackChoice"><option value="albert">Albert Park 2D · 5.278 กม.</option><option value="monza">Monza 2D · 5.793 กม.</option><option value="silverstone">Silverstone 2D · 5.891 กม.</option><option value="imported" hidden>Spa / สนามนำเข้า</option><option value="club">Club Circuit</option></select>
+        <select id="trackChoice"><option value="albert">Albert Park 2D · 5.278 กม.</option><option value="monza">Monza 2D · 5.793 กม.</option><option value="silverstone">Silverstone 2D · 5.891 กม.</option><option value="imported" hidden>สนาม 2D จากไฟล์</option><option value="club">Club Circuit 2D</option></select>
       </div>
       <div id="raceSetup"><label for="laps">จำนวนรอบ</label>
         <select id="laps"><option value="1">1 รอบ</option><option value="3">3 รอบ</option><option value="5">5 รอบ</option></select>
@@ -194,7 +194,7 @@
       <footer id="audioStatus">เสียงเริ่มเมื่อกดลองเสียงหรือเริ่มแข่ง</footer>
     </form>
   </dialog>
-  <script type="module" src="src/race/main.js"></script>
+  <script type="module" src="src/race/main.js?v=2d-r1"></script>
 </body>
 </html>
 

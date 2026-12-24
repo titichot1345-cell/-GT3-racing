@@ -370,3 +370,7 @@ progress { position: absolute; bottom: 0; width: 100%; height: 6px; accent-color
 #champScores table {width:100%;font-size:12px;margin:.5rem 0}
 #champScores th,#champScores td {text-align:left;padding:.25rem}
 @media(max-height:540px) and (orientation:landscape) { .raceFields {row-gap:3px} #preRace {min-height:0} }
+
+/* Track diagram is display-only; it must never block race controls. */
+.routeCard { pointer-events:none }
+#garage #dock { position:relative; z-index:1 }
