@@ -12,6 +12,16 @@ merge the publishing branch or experimental branches back into game source.
 Check the Pages workflow and open both the published `index.html` and
 `race.html` after publishing.
 
+## V2 — 2D-only race entry
+
+Open `index.html` to enter the racing garage directly, with Albert Park
+selected. All built-in circuits and imported track contact geometry are
+rendered in the top-down Canvas 2D renderer. Imported track visuals use
+the recognised road, kerb, gravel and barrier meshes projected to the
+ground plane; textures and decorative 3D scenery are not displayed.
+The separate original WebGL powertrain test remains at `lab.html`;
+it is not the game entry point. No change to race physics or AI.
+
 ## V2 — Racing expansion
 
 The garage offers twelve original procedural car designs (nine GT3, three
@@ -77,7 +87,7 @@ See [audio, graphics and device checks](docs/AUDIO.md) for the signal path, onbo
 
 ## Phase 5 — Sprint race
 
-After building and serving the app, open [the race](http://127.0.0.1:8000/race.html) or select **GT3 • Race** in the lab. The included Club Circuit runs offline with four procedural cars. The Thai race screen also accepts a local GLB pack. Select **เปิดชุด GLB** and pick one course and up to four vehicles together. See the [pack format and limitations](docs/SPRINT.md).
+After building and serving the app, open [the race](http://127.0.0.1:8000/race.html) or open index.html (the lab is available separately at lab.html). The included Club Circuit runs offline with four procedural cars. The Thai race screen also accepts a local GLB pack. Select **เปิดชุด GLB** and pick one course and up to four vehicles together. See the [pack format and limitations](docs/SPRINT.md).
 
 Hold **เร่ง** or W to follow the course with steering and braking assistance. Change lines with A/D to pass. **ช่วยขับ** switches to manual steering and braking. Use **เบรก** or S to brake. **คืนรถ** recovers a stalled or reversed car on its current segment. The race finishes after the selected number of full laps.
 
@@ -132,6 +142,6 @@ This prototype uses nominal values and a vertical force balance with pitch and r
 
 ## V2 development build
 
-After building and serving locally, open index.html → GT3 • Race → Albert Park 2D.
+After building and serving locally, open index.html → Albert Park 2D.
 Use the FPS toggle in settings for local JSON telemetry. See the
 [core report and controls](docs/CORE-V2.md) for scope and limitations.

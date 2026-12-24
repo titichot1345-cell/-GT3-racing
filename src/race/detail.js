@@ -8,6 +8,12 @@ function forTriangles(geometry, fn) {
   }
 }
 
+// Keep the geometry classification identical for physics and the 2D renderer.
+export function surfaceKind(name) {
+  return /rmbl|kerb/i.test(name) ? 'kerb' : /grvl|gravel/i.test(name) ? 'gravel' :
+    /grass/i.test(name) && !/grassxroad/i.test(name) ? 'grass' : /road/i.test(name) ? 'road' : null;
+}
+
 // Project the drivable surface onto the horizontal plane. Store each
 // triangle in the cells it touches so wheel lookups avoid a full mesh scan.
 export function buildSurface(track) {
@@ -18,8 +24,7 @@ export function buildSurface(track) {
   track.traverse(o => {
     if (!o.isMesh) return;
     const name = o.userData.surface || o.material.name;
-    const kind = /rmbl|kerb/i.test(name) ? 'kerb' : /grvl|gravel/i.test(name) ? 'gravel' :
-      /grass/i.test(name) && !/grassxroad/i.test(name) ? 'grass' : /road/i.test(name) ? 'road' : null;
+    const kind = surfaceKind(name);
     if (!kind || o.isInstancedMesh) return;
     const a = o.geometry.attributes.position;
     const x = new Float32Array(a.count), y = new Float32Array(a.count), z = new Float32Array(a.count);

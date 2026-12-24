@@ -14,7 +14,7 @@ const vendorFiles = [...addons.map(file => 'examples/jsm/' + file), 'build/three
 await Promise.all([...vendorFiles.map(file => stat(path.join(threeRoot, file))), stat(path.join(root, dataLicense))]);
 await rm(dist, { recursive: true, force: true });
 await mkdir(path.join(dist, 'vendor'), { recursive: true });
-for (const file of ['index.html', 'style.css', 'race.html', 'race.css', 'main.js', 'src']) {
+for (const file of ['index.html', 'lab.html', 'style.css', 'race.html', 'race.css', 'main.js', 'src']) {
   await cp(path.join(root, file), path.join(dist, file), { recursive: true });
 }
 for (const file of vendorFiles) {

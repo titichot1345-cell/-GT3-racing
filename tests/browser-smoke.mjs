@@ -146,7 +146,7 @@ try {
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
     page.on('requestfailed', request => errors.push(request.url() + ': ' + request.failure()?.errorText));
-    await page.goto(url);
+    await page.goto(url + '/lab.html');
     await page.waitForFunction(() => document.querySelector('#status').textContent.includes('120 Hz'), { }, { timeout: 20000 });
     assert.ok(await page.locator('canvas').evaluate(canvas => canvas.getContext('webgl2') !== null && canvas.width > 0));
     await page.waitForFunction(() => {
@@ -269,9 +269,16 @@ try {
 
   const sprint = await openLab({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
   const race = sprint.page;
-  await race.locator('a[href="race.html"]').tap();
+  await race.goto(url+'/index.html');
   await race.locator('#garage').waitFor({ state: 'visible' });
+  assert.match(await race.locator('#name').textContent(), /Albert Park/);
+  assert.ok(await race.locator('#plan').isVisible());
+  assert.ok(await race.locator('#world').isHidden());
+  await race.locator('#trackChoice').selectOption('club');
+  await race.locator('#garage').waitFor({state:'visible'});
   assert.equal(await race.locator('#name').textContent(), 'Club Circuit');
+  assert.ok(await race.locator('#plan').isVisible());
+  assert.ok(await race.locator('#world').isHidden());
   for (const [power, gears] of [[404, 6], [416, 6], [416, 6], [745, 8]]) {
     assert.ok((await race.locator('#specs').innerText()).includes(power + ' kW'));
     await race.locator('#specs').tap();
@@ -320,7 +327,7 @@ try {
   await race.keyboard.down('w');
   await race.waitForFunction(() => Number(document.querySelector('#speed').textContent) > 8);
   await race.keyboard.up('w');
-  for(const mode of ['ไล่ตามระยะไกล','ฝากระโปรง','กันชนหน้า','มุมด้านข้าง','ไล่ตาม']){
+  for(const mode of ['มุมกว้าง','ระยะใกล้','ทิศเหนือ','มุมสนาม','ไล่ตาม 2D']){
     await race.locator('#view').tap();
     assert.equal(await race.locator('#cameraMode').innerText(),mode);
   }
@@ -367,7 +374,7 @@ try {
   await race.locator('#quality').selectOption('medium');
   await race.locator('#done').tap();
   await race.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
-  console.log('PASS lighting selection, persistence and restoration of the shadow pass');
+  console.log('PASS lighting selection and persistence in 2D');
   await race.locator('#trackChoice').selectOption('albert');
   await race.locator('#garage').waitFor({state:'visible',timeout:60000});
   assert.match(await race.locator('#name').textContent(),/Albert Park/);
