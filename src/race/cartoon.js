@@ -50,8 +50,11 @@ export function cartoonTrack(track) {
       return;
     }
     if (!map?.image) return;
-    if (painted.has(map)) {
-      m.map = painted.get(map);
+    const category = /pine|segwide|hill/.test(name) ? 'forest' : /grass/.test(name) && !/road/.test(name) ? 'grass' : /grvl|gbrmbx/.test(name) ? 'gravel' : /road/.test(name) && !/rmbl/.test(name) ? 'road' : /grdrl|fence|twall/.test(name) ? 'rail' : 'other';
+    if (!painted.has(map)) painted.set(map, new Map());
+    const variants = painted.get(map);
+    if (variants.has(category)) {
+      m.map = variants.get(category);
       return;
     }
     const canvas = document.createElement('canvas');
@@ -92,7 +95,7 @@ export function cartoonTrack(track) {
     texture.wrapS = map.wrapS;
     texture.wrapT = map.wrapT;
     texture.colorSpace = THREE.SRGBColorSpace;
-    painted.set(map, texture);
+    variants.set(category, texture);
     m.map = texture;
   });
 }
