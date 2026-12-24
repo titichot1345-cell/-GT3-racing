@@ -25,7 +25,7 @@ export function createMonitor(mobile) {
       slow = fps < preset.target * .83 ? slow + 1 : 0;
       fast = fps > preset.target * .97 ? fast + 1 : 0;
       if (slow >= 2 || fast >= 5) {
-        scale = Math.min(1, Math.max(.55, scale + (slow ? -.1 : .05)));
+        scale = Math.min(mobile ? preset.scale : 1, Math.max(.55, scale + (slow ? -.1 : .05)));
         slow = fast = 0;
       }
     }
