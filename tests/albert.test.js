@@ -89,3 +89,14 @@ test('five camera choices include two close road views and an external side view
   assert.ok(cameraModes[2].eye[2]<0&&cameraModes[3].eye[2]<cameraModes[2].eye[2]);
   assert.ok(cameraModes[4].eye[0]>4);
 });
+
+
+test('full lap interior remains asphalt at sampled lateral positions',()=>{
+  for(let d=0;d<course.length;d+=3.5){
+    const {width}=course.at(d);
+    for(const fraction of [-.8,-.4,0,.4,.8]){
+      const p=course.at(d,width*fraction);
+      assert.equal(pack.surface(p.x,p.z),'road', 'distance '+d+' lateral '+fraction);
+    }
+  }
+});
