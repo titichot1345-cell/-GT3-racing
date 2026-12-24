@@ -1,0 +1,14 @@
+# Unreleased • V2 core
+
+- Added Albert Park Canvas 2D racing and five camera settings using shared track data.
+- Separated pit and verge surfaces and corrected inverted bend boundaries.
+- Interpolated timing gates and synchronized speed after contact.
+- Added optional local driving diagnostics and regression checks.
+- Cached the static minimap route and added a repeatable browser benchmark.
+- Redesigned the pre-race garage with a live circuit outline, clearer car/track/setup controls, a direct solo practice action and compact mobile layouts. Moved GLB import to settings.
+- Tuned AI pace and geometry-based racing lines, anticipatory traffic braking and clear-lane overtaking. Added race-only tyre response tuning to reduce cornering slide without increasing peak grip.
+- Added class-matched GT3/Formula four-car grids with independent opponent entries, an optional original mixed grid, persistent grid selection and entry identifiers on results.
+- Expanded the built-in race roster to 12 original designs (nine GT3, three Formula), adding eight distinct fictional simcade setups and sculpted race meshes while leaving the physics lab intact. Keep active grids at four entries.
+- Added Rookie, Normal and Pro AI pace settings, with bounded speed plans and no catch-up boosts.
+- Added the Monza and Silverstone mapped 2D circuits, shared geometry/contact ribbons and original illustrative scenery.
+- Added single flying-lap qualifying, simulated isolated AI qualifying, ordered starting grids, and a three-round Championship with qualifying before each race and points after AI finish.
