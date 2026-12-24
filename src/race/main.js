@@ -1,4 +1,5 @@
-import { createPlanView, planModes } from './plan-view.js?v=2d-r1';
+import { createView, cameraModes } from './view.js?v=hybrid-r1';
+import { createPlanView, planModes } from './plan-view.js?v=hybrid-r1';
 import { capture } from './diagnostics.js';
 import { installEmbedded, importBanks } from '../audio/import-banks.js';
 import { showSpecs } from './specs.js';
@@ -6,7 +7,7 @@ import { COMPOUNDS } from '../physics/stint.js';
 import { STEP } from '../physics/engine.js';
 import { createRace } from './race.js';
 import { lapCount } from './timing.js';
-import { localPack, practicePack, cloneRaceModel } from './assets.js?v=2d-r1';
+import { localPack, practicePack, cloneRaceModel } from './assets.js?v=hybrid-r1';
 import { soundFrame, profile } from '../audio/telemetry.js';
 import { onboardPreview, previewLength, formulaPreview, formulaPreviewLength } from '../audio/onboard.js';
 import { createSound } from '../audio/output.js';
@@ -29,6 +30,7 @@ const titles = { 'Porsche-2024': 'Porsche 992 GT3 R • 2024', 'AMG-GT3': 'Merce
   'Porsche-992': 'Porsche 992 GT3 R', 'Formula-2020': 'Mercedes F1 • 2020' };
 let pack, models, race, view, paintMap, selected = 0, assist = true, cameraMode = 0, sourceFiles, currentCircuit = 'albert';
 let cameraNoticeUntil=0;
+let compatibility2D = new URLSearchParams(location.search).get('render')==='2d';
 let mode = 'loading', countdown = 0, last = 0, accumulator = 0;
 
 const sound = createSound(text => { el('audioStatus').textContent = text; });
@@ -232,9 +234,14 @@ async function load(files, circuit = files ? 'imported' : 'albert', keepSelectio
   stopPreview();
   const began = performance.now();
   el('loading').hidden = false;
+  el('loadingText').textContent='กำลังโหลดสนามและรถ…';
+  el('compatibility').hidden=true;
   try {
+    if(!compatibility2D&&!el('world').getContext('webgl2',{antialias:false,powerPreference:'high-performance'}))
+      throw new Error('ต้องใช้ WebGL 2 สำหรับสนามและรถ 3D • โปรดเปิดการเร่งกราฟิกหรือใช้เบราว์เซอร์ที่รองรับ');
     const next = files ? await localPack(files,circuit) : practicePack(circuit);
     view?.dispose();
+    view=null;
     pack = next;
     pack.grid = prepareGrid(pack.fleet, cloneRaceModel);
     pack.renderFleet = pack.grid.renderFleet;
@@ -242,12 +249,11 @@ async function load(files, circuit = files ? 'imported' : 'albert', keepSelectio
     currentCircuit=circuit;
     el('trackChoice').querySelector('[value="imported"]').hidden=!files;
     el('trackChoice').value=circuit;
-    el('trackChoice').querySelector('[value="imported"]').textContent='สนาม 2D จากไฟล์';
-    if (!pack.plan) throw new Error('ไม่พบข้อมูลสนาม 2D');
-    el('world').hidden = true;
-    el('plan').hidden = false;
+    el('trackChoice').querySelector('[value="imported"]').textContent='สนามจากไฟล์';
+    el('world').hidden = compatibility2D;
+    el('plan').hidden = !compatibility2D;
     cameraMode = 0;
-    view = createPlanView(el('plan'), pack);
+    view = compatibility2D ? createPlanView(el('plan'),pack) : createView(el('world'),pack);
     view.configure(monitor.configure(options.quality, performance.now() - began), sceneLight());
     paintMap = minimap(pack.course);
     selected = keepSelection===null?0:Math.min(keepSelection,pack.fleet.length-1);
@@ -265,10 +271,13 @@ async function load(files, circuit = files ? 'imported' : 'albert', keepSelectio
       el('loading').hidden = true;
       el('details').textContent = 'เปิดไฟล์ไม่ได้ • ' + error.message;
     } else {
-      el('loading').textContent = 'เปิดเกมสนาม 2D ไม่ได้ • ' + error.message;
+      el('loadingText').textContent = 'เปิดเกมไม่ได้ • ' + error.message;
+      el('compatibility').hidden=compatibility2D;
+      console.warn(error);
     }
   }
 }
+el('compatibility').onclick=()=>{const url=new URL(location.href);url.searchParams.set('render','2d');location.href=url;};
 const historySamples = [];
 let ticks = 0, windowTime = 0;
 el('exportStats').onclick = () => {
@@ -437,8 +446,8 @@ function frame(now) {
         el('metrics').textContent = [
           Math.round(sample.fps) + ' FPS   ' + sample.ms.toFixed(1) + ' ms',
           Math.round(hz) + ' Hz  ' + row.yaw.toFixed(2) + ' rad/s',
-          info.paths + ' PATHS',
-          info.width + '×' + info.height + '  2D',
+          compatibility2D ? info.paths + ' PATHS' : info.calls + ' CALLS / ' + info.triangles + ' TRI',
+          info.width + '×' + info.height + (compatibility2D?'  2D':'  3D'),
           'LOAD ' + (sample.loadTime / 1000).toFixed(2) + ' s' + (heap ? '  JS ' + Math.round(heap / 1048576) + ' MB' : '')
         ].join('\n');
       }
@@ -505,9 +514,10 @@ el('pause').onclick = () => pause();
 el('resume').onclick = resume;
 el('exit').onclick = ()=>{series=null;qualifying=null;garage();};
 el('view').onclick = () => {
-  cameraMode=(cameraMode+1)%planModes.length;
+  const modes=compatibility2D?planModes:cameraModes.map(m=>m.label);
+  cameraMode=(cameraMode+1)%modes.length;
   view.resetCamera();
-  el('cameraMode').textContent=planModes[cameraMode];
+  el('cameraMode').textContent=modes[cameraMode];
   el('cameraMode').hidden=false;
   cameraNoticeUntil=performance.now()+1800;
 };
