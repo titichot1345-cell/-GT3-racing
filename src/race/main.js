@@ -8,7 +8,7 @@ import { createView, cameraModes } from './view.js';
 import { soundFrame, profile } from '../audio/telemetry.js';
 import { onboardPreview, previewLength, formulaPreview, formulaPreviewLength } from '../audio/onboard.js';
 import { createSound } from '../audio/output.js';
-import { createMonitor } from './performance.js';
+import { createMonitor, createFrameLimiter } from './performance.js';
 import { settings } from './settings.js';
 import { controls } from './controls.js';
 
@@ -36,6 +36,7 @@ if (window.GT3_FORMULA) {
   delete window.GT3_FORMULA;
 }
 const monitor = createMonitor(matchMedia('(pointer: coarse)').matches);
+const limiter = createFrameLimiter();
 const options = settings(changed => {
   race?.physics.configure({abs:options.abs,tc:options.tc});
   if (view && changed) {
@@ -236,6 +237,7 @@ function start(single) {
   el('sessionType').textContent = single ? 'GT3 / SOLO' : 'GT3 / ' + race.session.totalLaps + ' LAP';
   el('garage').hidden = el('overlay').hidden = true;
   el('hud').hidden = false;
+  limiter.reset();
   countdown = 3;
   accumulator = 0;
   last = performance.now();
@@ -260,6 +262,7 @@ function pause(finish = false) {
 }
 function resume() {
   if (mode !== 'paused') return;
+  limiter.reset();
   last = performance.now();
   mode = 'driving';
   sound.update(soundFrame(race, pack, models, options.mix, cameraMode===1||cameraMode===4));
@@ -329,7 +332,9 @@ function frame(now) {
       }
     }
     sound.update(soundFrame(race, pack, models, options.mix, cameraMode===1||cameraMode===4));
-    const sample = monitor.sample(elapsed, options.quality === 'auto');
+    const renderElapsed = limiter.sample(now, options.fpsLimit);
+    if (renderElapsed !== null || race.player.finish !== null) {
+    const sample = monitor.sample(renderElapsed ?? 0, options.quality === 'auto', options.fpsLimit);
     if (sample?.resize) view.rescale(sample.scale);
     const info = view.draw(race, models, false, cameraMode);
     if (sample) {
@@ -344,6 +349,7 @@ function frame(now) {
       }
     }
     hud();
+    }
     if (race.player.finish !== null) pause(true);
   }
   requestAnimationFrame(frame);
