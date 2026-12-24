@@ -87,6 +87,14 @@ export function prepareTrack(track) {
     if (m.map) m.map.anisotropy = 4;
     o.material = new THREE.MeshBasicMaterial({ map: m.map, color: m.color, side: THREE.DoubleSide,
       alphaTest: m.alphaTest, transparent: m.transparent });
+    o.material.name = m.name;
+    // Prefer asphalt at nearly coplanar terrain seams without moving collision geometry.
+    const surfaceName = o.userData.surface || m.name;
+    if (/road/i.test(surfaceName) && !/rmbl|kerb/i.test(surfaceName)) {
+      o.material.polygonOffset = true;
+      o.material.polygonOffsetFactor = -1;
+      o.material.polygonOffsetUnits = -2;
+    }
     if (o.userData.billboard) cards.push(o);
   });
   for (const o of cards) {
