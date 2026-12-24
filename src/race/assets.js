@@ -1,10 +1,13 @@
-import { createAlbertTrack, createMappedTrack } from './albert.js';
+import { addClubScenery } from './scenery.js?v=hybrid-r1';
+import { cartoonTrack } from './cartoon.js';
+import { splitTrack } from './detail.js';
+import { createAlbertTrack, createMappedTrack } from './albert.js?v=hybrid-r1';
 import { buildBarriers } from './barriers.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCourse, practiceCourse, racingLine } from './course.js';
-import { buildSurface } from './detail.js?v=2d-r1';
-import { projectTrack } from './track-plan.js?v=2d-r1';
+import { buildSurface } from './detail.js?v=hybrid-r1';
+import { projectTrack } from './track-plan.js?v=hybrid-r1';
 import { createRaceCar, raceCarDesigns } from '../renderer/race-car.js';
 import { mappedCircuits } from './mapped-data.js';
 
@@ -56,6 +59,7 @@ export function practicePack(circuit = 'club') {
   const sample = buildSurface(track);
   course.ground = (x, z, y) => y ?? sample(x, z) ?? 'grass';
   const plan=projectTrack(track,course);
+  addClubScenery(track,course);
   return { title: 'Club Circuit', course, track, fleet, plan, surface: (x, z) => sample(x, z) || 'grass' };
 }
 
@@ -183,12 +187,17 @@ export async function localPack(files, circuit = 'imported') {
     for(let i=1;i<=3;i++)club.children[i].userData.surface=i===1?'road':'kerb';
     const sample=buildSurface(club);
     course.ground=(x,z,y)=>y??sample(x,z)??'grass';
-    return {title:'Club Circuit',course,track:club,fleet,plan:projectTrack(club,course),surface:(x,z)=>sample(x,z)??'grass'};
+    const plan=projectTrack(club,course);
+    addClubScenery(club,course);
+    return {title:'Club Circuit',course,track:club,fleet,plan,surface:(x,z)=>sample(x,z)??'grass'};
   }
   const surface = buildSurface(track);
   const course = createCourse(racingLine(track.userData.name, track.userData.route, surface));
   course.resolveWall = buildBarriers(track);
   course.ground = surface;
   const plan=projectTrack(track,course);
+  cartoonTrack(track);
+  prepareTrack(track);
+  splitTrack(track);
   return { course, track, fleet, plan, surface, title: track.userData.name };
 }

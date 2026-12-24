@@ -2,13 +2,14 @@
 
 ## Scope and use
 
-Start the built site at index.html; the Albert Park 2D garage opens directly.
-All playable circuits use Canvas 2D in the garage and race. The old
-physics lab retains its original renderer at lab.html. The prior Three.js track data still
-supplies geometry, contacts and walls. No new map or replacement physics engine
-is required. See [map sources and limitations](ALBERT-PARK.md).
+Start the built site at index.html; the Albert Park hybrid 3D garage opens directly.
+Roads, barriers and race cars use the original perspective Three.js renderer.
+Built-in scenery is illustrated 2D billboard art, not volumetric trees or buildings.
+Physics and track contact geometries are unchanged. The 2D renderer remains
+an explicit compatibility option, not the default; WebGL 2 is required for 3D.
+Imported GLB scenery depends on the supplied assets. See [map sources and limitations](ALBERT-PARK.md).
 
-Choose the camera button for follow, wide, close, north-up and fixed-zone views.
+Choose the camera button for follow, distant follow, hood, front bumper and side views.
 In settings enable FPS statistics. After a drive, export the latest 120 records
 from settings before restarting. Capture is local, approximately every 0.75 s
 of active frames. Restart clears the buffer. Raw pedal and steering commands are

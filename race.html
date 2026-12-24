@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>GT3 Racing • Race Setup</title>
-  <link rel="stylesheet" href="race.css?v=2d-r1">
+  <link rel="stylesheet" href="race.css?v=hybrid-r1">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
 </head>
 <body>
   <canvas id="plan" hidden aria-label="สนามแข่งการ์ตูนมุมสูง 2D"></canvas>
-  <canvas id="world" hidden aria-hidden="true"></canvas>
-  <div id="loading" role="status">กำลังโหลดสนามและรถ…</div>
+  <canvas id="world" hidden aria-label="สนามและรถแข่ง 3D"></canvas>
+  <div id="loading" role="status"><div><p id="loadingText">กำลังโหลดสนามและรถ…</p><button id="compatibility" hidden>เล่นโหมดสำรอง 2D (ไม่ใช่สนาม 3D)</button></div></div>
   <main id="garage" hidden>
     <header>
       <div><span class="flag"></span> GT3 <em>RACING</em></div>
@@ -194,7 +194,7 @@
       <footer id="audioStatus">เสียงเริ่มเมื่อกดลองเสียงหรือเริ่มแข่ง</footer>
     </form>
   </dialog>
-  <script type="module" src="src/race/main.js?v=2d-r1"></script>
+  <script type="module" src="src/race/main.js?v=hybrid-r1"></script>
 </body>
 </html>
 
