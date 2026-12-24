@@ -8,7 +8,7 @@
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
 </head>
 <body>
-  <canvas id="plan" hidden aria-label="สนาม Albert Park มุมสูง 2D"></canvas>
+  <canvas id="plan" hidden aria-label="สนามแข่งการ์ตูนมุมสูง 2D"></canvas>
   <canvas id="world" aria-label="สนามแข่งสามมิติ"></canvas>
   <div id="loading" role="status">กำลังโหลดสนามและรถ…</div>
   <main id="garage" hidden>
@@ -25,13 +25,19 @@
       <h1 id="name"></h1><div id="details"></div>
       <div class="raceFields">
       <div id="trackSetup"><label for="trackChoice">สนาม</label>
-        <select id="trackChoice"><option value="albert">Albert Park 2D · 5.278 กม.</option><option value="imported" hidden>Spa / สนามนำเข้า</option><option value="club">Club Circuit</option></select>
+        <select id="trackChoice"><option value="albert">Albert Park 2D · 5.278 กม.</option><option value="monza">Monza 2D · 5.793 กม.</option><option value="silverstone">Silverstone 2D · 5.891 กม.</option><option value="imported" hidden>Spa / สนามนำเข้า</option><option value="club">Club Circuit</option></select>
       </div>
       <div id="raceSetup"><label for="laps">จำนวนรอบ</label>
         <select id="laps"><option value="1">1 รอบ</option><option value="3">3 รอบ</option><option value="5">5 รอบ</option></select>
       </div>
       <div id="gridSetup"><label for="classGrid">คู่แข่ง</label>
         <select id="classGrid"><option value="class">คลาสเดียวกัน</option><option value="mixed">รวมคลาส</option></select>
+      </div>
+      <div id="eventSetup"><label for="eventMode">รูปแบบ</label>
+        <select id="eventMode"><option value="sprint">Quick Race</option><option value="qualifying">Qualifying</option><option value="championship">Championship</option></select>
+      </div>
+      <div id="difficultySetup"><label for="difficulty">ความยาก AI</label>
+        <select id="difficulty"><option value="rookie">Rookie</option><option value="normal" selected>Normal</option><option value="pro">Pro</option></select>
       </div>
       </div>
       <button id="stintSetup" aria-label="ตั้งค่ายาง น้ำมัน และสภาพสนาม"></button>
@@ -105,6 +111,8 @@
         <table aria-label="อันดับเมื่อจบการแข่งขัน"><thead><tr><th>อันดับ / รถ</th><th>รอบ</th><th>เวลารวม</th></tr></thead><tbody id="classification"></tbody></table>
         <table class="lapHistory" aria-label="เวลาต่อรอบ"><thead><tr><th>รอบ</th><th>S1</th><th>S2</th><th>S3</th><th>เวลา</th></tr></thead><tbody id="lapHistory"></tbody></table>
       </div>
+      <div id="champScores" hidden><table aria-label="อันดับแชมเปียนชิพ"><thead><tr><th>อันดับ / รถ</th><th>คะแนน</th><th>ชนะ</th></tr></thead><tbody id="championshipScores"></tbody></table></div>
+      <button class="go" id="nextSession" hidden>ถัดไป</button>
       <button class="go" id="resume">ขับต่อ</button>
       <button id="retry">เริ่มใหม่</button>
       <button id="exit">เลือกรถ</button>

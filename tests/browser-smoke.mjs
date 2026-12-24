@@ -285,7 +285,8 @@ try {
     await race.locator('#next').tap();
   }
   console.log('PASS vehicle selection, six and eight forward ratios and interactive spec sheets');
-  await race.locator('#next').tap();
+  assert.match(await race.locator('#counter').innerText(),/05 \/ 12/);
+  for(let i=0;i<3;i++)await race.locator('#prev').tap();
   assert.match(await race.locator('#counter').innerText(), /02/);
   await race.locator('#listen').tap();
   await race.waitForFunction(() => document.querySelector('#listening').textContent.includes('FLAT 6'));
@@ -426,7 +427,7 @@ try {
   for (const size of [{width:320,height:568},{width:390,height:844},{width:568,height:320},{width:1280,height:720}]){
     await race.setViewportSize(size);
     const layout = await race.evaluate(() => {
-      const ids = ['trackChoice','laps','classGrid','stintSetup','prev','next','specs','options','listen','quickSolo','start'];
+      const ids = ['trackChoice','laps','classGrid','eventMode','difficulty','stintSetup','prev','next','specs','options','listen','quickSolo','start'];
       return ids.map(id=>{const r=document.getElementById(id).getBoundingClientRect();
         return {id,inside:r.width>0&&r.height>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth+.5&&r.bottom<=innerHeight+.5};});
     });
@@ -473,7 +474,7 @@ try {
   });
   await race.waitForFunction(() => /Flat-6.*F1 V6.*broken/.test(document.querySelector('#bankStatus').textContent));
   await race.locator('#done').tap();
-  await race.locator('#prev').tap();
+  for(let i=0;i<3;i++)await race.locator('#next').tap();
   assert.match(await race.locator('#counter').innerText(),/04.*ONBOARD/);
   await race.locator('#listen').tap();
   await race.waitForFunction(()=>document.querySelector('#listening').textContent.includes('G1'));
@@ -482,14 +483,14 @@ try {
   await race.locator('#listen').tap();
   await race.locator('#next').tap();
   assert.doesNotMatch(await race.locator('#counter').innerText(),/ONBOARD/);
-  await race.locator('#next').tap();
+  for(let i=0;i<3;i++)await race.locator('#prev').tap();
   assert.match(await race.locator('#counter').innerText(),/02.*ONBOARD/);
   console.log('PASS simultaneous independent Formula and Porsche onboard imports and Formula preview');
   // The selected model remains the player while the same-class grid fills
   // from separate models. Mixed retains the original four selectable entries.
   await race.locator('#classGrid').selectOption('class');
-  await race.locator('#prev').tap();
-  await race.locator('#prev').tap();
+  await race.locator('#next').tap();
+  await race.locator('#next').tap();
   assert.match(await race.locator('#classGrid option:checked').innerText(), /Formula/);
   await race.locator('#start').tap();
   await race.waitForFunction(()=>document.querySelector('#rank').textContent.includes('/ 4'));
@@ -504,6 +505,28 @@ try {
   await race.locator('#exit').tap();
   assert.equal(await race.locator('#classGrid').inputValue(),'mixed');
   console.log('PASS Formula-only and mixed grids, four entries and setup persistence');
+  await race.locator('#difficulty').selectOption('pro');
+  await race.locator('#eventMode').selectOption('qualifying');
+  await race.locator('#start').tap();
+  await race.waitForFunction(()=>document.querySelector('#rank').textContent==='QUALI');
+  assert.match(await race.locator('#sessionType').innerText(),/QUALIFYING/);
+  await race.locator('#pause').tap();
+  await race.locator('#exit').tap();
+  await race.locator('#trackChoice').selectOption('monza');
+  await race.locator('#garage').waitFor({state:'visible',timeout:60000});
+  assert.match(await race.locator('#details').innerText(),/5.793/);
+  assert.equal(await race.locator('#plan').isVisible(),true);
+  await race.locator('#trackChoice').selectOption('silverstone');
+  await race.locator('#garage').waitFor({state:'visible',timeout:60000});
+  assert.match(await race.locator('#details').innerText(),/5.891/);
+  assert.equal(await race.locator('#difficulty').inputValue(),'pro');
+  await race.locator('#eventMode').selectOption('championship');
+  await race.locator('#start').tap();
+  await race.waitForFunction(()=>document.querySelector('#rank').textContent==='QUALI');
+  assert.match(await race.locator('#sessionType').innerText(),/ROUND 1 \/ 3.*QUALIFYING/);
+  await race.locator('#pause').tap();
+  await race.locator('#exit').tap();
+  console.log('PASS added tracks, AI difficulty, qualifying and championship launch');
 
   assert.deepEqual(sprint.errors, []);
   assert.deepEqual(sprint.external, []);

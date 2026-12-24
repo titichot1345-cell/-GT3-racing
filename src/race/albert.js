@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { angle, clamp, createCourse } from './course.js';
 import { albertCoordinates } from './albert-data.js';
+import { mappedCircuits } from './mapped-data.js';
 import { buildBarriers } from './barriers.js';
 import { buildSurface, splitTrack } from './detail.js';
 
@@ -10,18 +11,25 @@ export const ALBERT_TURNS = 14;
 // Geographic degrees are projected into local metric X/Z. Smooth the sparse
 // survey/map vertices, resample at approximately 3.5 m and normalize distance.
 export function albertCourse() {
-  const origin = [144.9703, -37.846];
+  return geographicCourse(albertCoordinates,[144.9703,-37.846],ALBERT_LENGTH,true);
+}
+export function mappedCourse(id) {
+  const spec=mappedCircuits[id];
+  if(!spec)throw new Error('Unknown mapped circuit');
+  return geographicCourse(spec.coordinates,spec.coordinates[0],spec.length,false);
+}
+function geographicCourse(coordinates,origin,referenceLength,albert) {
   const metre = [111320 * Math.cos(origin[1] * Math.PI / 180), 111132];
-  const raw = albertCoordinates.slice(0,-1).map(([lon,lat]) =>
+  const raw = coordinates.slice(0,-1).map(([lon,lat]) =>
     new THREE.Vector3((lon-origin[0])*metre[0], 0, (origin[1]-lat)*metre[1]));
   const curve = new THREE.CatmullRomCurve3(raw, true, 'centripetal');
   curve.arcLengthDivisions = 24000;
-  const count = 1508;
+  const count = albert ? 1508 : Math.round(referenceLength/3.5);
   let p = Array.from({length:count}, (_,i)=>curve.getPointAt(i/count));
   // A sparse map kink can invert the inner edge of a constant-width road.
   // Relax only vertices with a local radius below the inner wall clearance.
   const minRadius = 13;
-  for (let pass=0;pass<24;pass++) {
+  for (let pass=0;pass<(albert?24:80);pass++) {
     let changed=false;
     p=p.map((b,i)=>{
       const a=p[(i+count-1)%count], c=p[(i+1)%count];
@@ -34,17 +42,17 @@ export function albertCourse() {
     if(!changed)break;
   }
   const length = p.reduce((sum,a,i)=>sum+a.distanceTo(p[(i+1)%count]),0);
-  const scale = ALBERT_LENGTH/length;
+  const scale = referenceLength/length;
   const point = i=>p[(i+count)%count];
   const points = p.map((v,i)=>{
-    const s = i/count, d = s*ALBERT_LENGTH;
+    const s = i/count, d = s*referenceLength;
     const a=point(i-2),b=point(i),c=point(i+2);
     const k=angle(Math.atan2(c.x-b.x,b.z-c.z)-Math.atan2(b.x-a.x,a.z-b.z))/14;
-    const nearStart = Math.min(d, ALBERT_LENGTH-d);
-    const width = 6.05 + 1.25*Math.exp(-((nearStart/260)**4)) + .65*Math.exp(-(((d-3500)/180)**2));
+    const nearStart = Math.min(d, referenceLength-d);
+    const width = (albert?6.05:5.8) + 1.25*Math.exp(-((nearStart/260)**4)) + .65*Math.exp(-(((d-3500)/180)**2));
     // The open map does not include heights. This gentle relief and camber
     // are illustrative, continuous modelling assumptions.
-    const y=.68*Math.sin(s*Math.PI*2) + .34*Math.sin(s*Math.PI*6);
+    const y=albert ? .68*Math.sin(s*Math.PI*2) + .34*Math.sin(s*Math.PI*6) : 0;
     const bank=clamp(-k*.85,-.052,.052);
     return [v.x*scale,y,v.z*scale,width,bank];
   });
@@ -76,7 +84,11 @@ function asphaltMap() {
 }
 
 // Track geometry and collision use the same horizontal ribbon samples.
-export function createAlbertTrack(course=albertCourse()) {
+export function createMappedTrack(id) {
+  return createAlbertTrack(mappedCourse(id),id);
+}
+export function createAlbertTrack(course=albertCourse(), id='albert') {
+  const albert=id==='albert';
   const track = new THREE.Group(), length=course.length, count=course.points.length;
   // Follow actual polyline vertices, including the closing segment.
   const sample = [0];
@@ -89,7 +101,7 @@ export function createAlbertTrack(course=albertCourse()) {
     if (Math.abs(angle(pa.heading+pb.heading-2*pm.heading))*pm.width/2>.02) sample.push(m);
     sample.push(b);
   }
-  const plan = { ribbons: [], objects: [] };
+  const plan = { ribbons: [], objects: [], background:id==='monza'?'#69a650':id==='silverstone'?'#8aaf68':'#83bd52' };
   const pitDistance = d=>mod(d+length/2,length)-length/2;
   const headingChange=d=>angle(course.at(d+9).heading-course.at(d-9).heading)/18;
   const edge = (d,side) => {
@@ -100,10 +112,11 @@ export function createAlbertTrack(course=albertCourse()) {
   };
   const roadEdge=(d,side)=>side*course.at(d).width;
   const pitOuter=(d)=>{
+    if(!albert)return edge(d,-1);
     const q=pitDistance(d), f=clamp((q+340)/85,0,1)*clamp((226-q)/75,0,1);
     return Math.min(edge(d,-1),-(course.at(d).width+3+16*f));
   };
-  const onPit=d=>pitDistance(d)>-330&&pitDistance(d)<215;
+  const onPit=d=>albert && pitDistance(d)>-330&&pitDistance(d)<215;
   const pitInner=d=>roadEdge(d,-1)-1.56;
   const asphalt=asphaltMap();
   function ribbon(name, sides, heights, color, alt, filter=()=>true) {
@@ -163,7 +176,7 @@ export function createAlbertTrack(course=albertCourse()) {
       ribbon('wall-back',[d=>o(d)+side*.34,d=>o(d)+side*.34],[()=>.97,flat],PALETTE.steel,null,filter);
     }
     wall(yard);
-    if(side===-1)wall(d=>r(d)-1.25,d=>pitDistance(d)>-220&&pitDistance(d)<136);
+    if(side===-1&&albert)wall(d=>r(d)-1.25,d=>pitDistance(d)>-220&&pitDistance(d)<136);
   }
   ribbon('road-pit',[pitInner,d=>pitOuter(d)+.45],[()=>.012,()=>.012],0x667789,null,onPit);
   ribbon('pit-mark',[d=>roadEdge(d,-1)-2.1,d=>roadEdge(d,-1)-2.28],[()=>.024,()=>.024],0x8cd1ec,null,onPit);
@@ -172,14 +185,16 @@ export function createAlbertTrack(course=albertCourse()) {
   // generated from the original asset study rather than imported artwork.
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(3100,3100),mat('park-ground',0x8bc64f));
   ground.rotation.x=-Math.PI/2;ground.position.y=-1.3;track.add(ground);
-  const lake=[[-510,-420],[-458,-565],[-295,-682],[-160,-716],[-78,-652],[-59,-510],
+  const lake=albert?[[-510,-420],[-458,-565],[-295,-682],[-160,-716],[-78,-652],[-59,-510],
     [-125,-278],[-111,-97],[-56,119],[117,224],[298,285],[435,413],
-    [492,548],[419,622],[274,590],[172,574],[27,367],[-215,194],[-374,-34],[-493,-240]];
+    [492,548],[419,622],[274,590],[172,574],[27,367],[-215,194],[-374,-34],[-493,-240]]:[];
   plan.lake=lake;
+  if(albert){
   const shape = new THREE.Shape();
   lake.forEach(([x,z],i)=>i?shape.lineTo(x,-z):shape.moveTo(x,-z));shape.closePath();
   const water=new THREE.Mesh(new THREE.ShapeGeometry(shape),mat('lake',0x4ba8d9));
   water.rotation.x=-Math.PI/2;water.position.y=-1.28;track.add(water);
+  }
   function inLake(x,z){
     let inside=false;
     for(let i=0,j=lake.length-1;i<lake.length;j=i++){
@@ -249,7 +264,7 @@ export function createAlbertTrack(course=albertCourse()) {
   const leaf=new THREE.IcosahedronGeometry(1,1);
   let seed=29;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  for(let d=18;d<length;d+=21){
+  for(let d=18;d<length;d+=(id==='silverstone'?60:21)){
     for(const side of [-1,1]){
       const o=side*(Math.abs(side<0?pitOuter(d):edge(d,side))+9+rand()*23);
       if(pitDistance(d)>-315&&pitDistance(d)<230&&side<0)continue;
@@ -263,7 +278,7 @@ export function createAlbertTrack(course=albertCourse()) {
     }
   }
   // Distant, original Melbourne-inspired skyline.
-  for(let i=0;i<26;i++){
+  for(let i=0;i<(albert?26:0);i++){
     const x=-620+55*i,z=-1080-rand()*190,h=24+rand()*104;
     instance('skyline',i%3===0?0x8299aa:0x9cbdcb,box,x,h/2-1.3,z,27+rand()*22,h,27+rand()*20);
   }
@@ -295,5 +310,5 @@ export function createAlbertTrack(course=albertCourse()) {
   const surface=buildSurface(track);
   course.ground=surface;
   splitTrack(track);
-  return { title:'Albert Park • Melbourne',course,track,plan,surface:(x,z)=>surface(x,z)??'grass' };
+  return { title:albert?'Albert Park • Melbourne':mappedCircuits[id].title,course,track,plan,surface:(x,z)=>surface(x,z)??'grass' };
 }

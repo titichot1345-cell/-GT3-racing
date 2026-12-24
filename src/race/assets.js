@@ -1,11 +1,12 @@
-import { createAlbertTrack } from './albert.js';
+import { createAlbertTrack, createMappedTrack } from './albert.js';
 import { cartoonTrack } from './cartoon.js';
 import { buildBarriers } from './barriers.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCourse, practiceCourse, racingLine } from './course.js';
 import { buildSurface, splitTrack } from './detail.js';
-import { createVehicle } from '../renderer/vehicle.js';
+import { createRaceCar, raceCarDesigns } from '../renderer/race-car.js';
+import { mappedCircuits } from './mapped-data.js';
 
 function practiceTrack(course) {
   const group = new THREE.Group();
@@ -46,14 +47,9 @@ function practiceTrack(course) {
 
 export function practicePack(circuit = 'club') {
   const course = practiceCourse();
-  const fleet = [0xe23423, 0x258ae9, 0xffc012, 0x169475].map((color, i) => {
-    const { car, body, wheelVisuals } = createVehicle();
-    car.traverse(o => {
-      if (o.material?.color.getHex() === 0xdb2335) o.material.color.setHex(color);
-    });
-    return { car, body, wheelVisuals, title: 'GT3  /  0' + (i + 1) };
-  });
+  const fleet = raceCarDesigns.map(createRaceCar);
   if(circuit==='albert')return {...createAlbertTrack(),fleet};
+  if(Object.hasOwn(mappedCircuits,circuit))return {...createMappedTrack(circuit),fleet};
   const track = practiceTrack(course);
   for (let i = 1; i <= 3; i++) track.children[i].userData.surface = i === 1 ? 'road' : 'kerb';
   const sample = buildSurface(track);
@@ -86,7 +82,7 @@ export function cloneRaceModel(source, index) {
   const wheelVisuals = Object.fromEntries(Object.entries(source.wheelVisuals).map(([id,w])=>[
     id, {pivot:nodes.get(w.pivot),roll:nodes.get(w.roll),...(w.pad?{pad:nodes.get(w.pad)}:{})}
   ]));
-  return {car,body:nodes.get(source.body),wheelVisuals,title:source.title,
+  return {car,body:nodes.get(source.body),wheelVisuals,title:source.title,design:source.design&&!imported?{...source.design,color:[0xf4eee4,0x258ae9,0xffc012,0x169475][index%4]}:source.design,
     ...(imported ? {lodSource:source} : {})};
 }
 
@@ -173,13 +169,14 @@ export async function localPack(files, circuit = 'imported') {
     else throw new Error('รูปแบบไฟล์ไม่ตรงกับชุดสนามและรถ GT3');
   }
   if (!track || !fleet.length) throw new Error('เลือกทั้งสนามและรถ');
-  if(circuit==='albert'||circuit==='club'){
+  if(circuit==='albert'||circuit==='club'||Object.hasOwn(mappedCircuits,circuit)){
     track.traverse(o=>{
       o.geometry?.dispose();
       o.material?.map?.dispose();
       o.material?.dispose();
     });
     if(circuit==='albert')return {...createAlbertTrack(),fleet};
+    if(Object.hasOwn(mappedCircuits,circuit))return {...createMappedTrack(circuit),fleet};
     const course=practiceCourse(), club=practiceTrack(course);
     for(let i=1;i<=3;i++)club.children[i].userData.surface=i===1?'road':'kerb';
     const sample=buildSurface(club);

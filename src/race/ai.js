@@ -4,8 +4,10 @@ import { trackGap } from './timing.js';
 // Target a competitive but beatable pace within the existing braking plan.
 // Bounded profiles also work with grids larger than three rivals.
 const PACE = [.94, .96, .98];
-export function rivalPace(index) {
-  return PACE[(index - 1) % PACE.length];
+export const difficulties=Object.freeze({rookie:.88,normal:1,pro:1.055});
+export const difficultyLevel=value=>Object.hasOwn(difficulties,value)?value:'normal';
+export function rivalPace(index,difficulty='normal') {
+  return Math.min(1,PACE[(index - 1) % PACE.length]*difficulties[difficultyLevel(difficulty)]);
 }
 
 export function rivalLimits(spec, speed, weatherGrip) {
@@ -27,14 +29,14 @@ function racingOffset(course, distance, speed) {
   return clamp(near * 5 - ahead * 3, -Math.min(1.6, here.width - 1.25), Math.min(1.6, here.width - 1.25));
 }
 
-export function driveRival(course, car, cars, index, weatherGrip, step) {
+export function driveRival(course, car, cars, index, weatherGrip, step, difficulty='normal') {
   const speed = car.speed;
   const { acceleration, braking } = rivalLimits(car.spec, speed, weatherGrip);
   const edge = Math.min(course.at(car.distance).width, course.at(car.distance + speed * .4).width) - 1.2;
   let lane = racingOffset(course, car.distance, speed);
   const preview = 5 + .12 * speed;
   let target = Math.min(car.speedAt(car.distance), car.speedAt(car.distance + preview)) *
-    rivalPace(index) * Math.sqrt(weatherGrip);
+    rivalPace(index,difficulty) * Math.sqrt(weatherGrip);
   let ahead, aheadGap = 18 + speed * .55;
   // Find a slower or blocking car on our current/intended path; don't move
   // into another driver's lane unless there is room both ahead and behind.
