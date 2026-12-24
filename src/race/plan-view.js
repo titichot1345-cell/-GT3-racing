@@ -8,7 +8,7 @@ const hex = n => '#' + n.toString(16).padStart(6,'0');
 function compile(plan) {
   const lake = new Path2D();
   for (const [x,z] of plan.lake) lake.lineTo(x,z);
-  lake.closePath();
+  if(plan.lake.length)lake.closePath();
   const layers = order.map(() => new Map());
   for (const {name,vertices:v,color,alt} of plan.ribbons) {
     const layer = layers[order.indexOf(name)];
@@ -22,6 +22,20 @@ function compile(plan) {
       path.moveTo(v[i],v[i+2]);
       for(const j of [3,6,15]) path.lineTo(v[i+j],v[i+j+2]);
       path.closePath();
+    }
+  }
+  for(const {name,vertices:v,color} of plan.triangles??[]){
+    const layer=layers[order.indexOf(name)];
+    if(!layer)continue;
+    const fill=hex(color);
+    for(let i=0;i<v.length;i+=6){
+      const x=Math.floor(v[i]/64),z=Math.floor(v[i+1]/64),id=[x,z,fill].join('/');
+      if(!layer.has(id))layer.set(id,{x:x*64+32,z:z*64+32,fill,path:new Path2D()});
+      const p=layer.get(id);
+      const x0=Math.min(v[i],v[i+2],v[i+4]),x1=Math.max(v[i],v[i+2],v[i+4]);
+      const z0=Math.min(v[i+1],v[i+3],v[i+5]),z1=Math.max(v[i+1],v[i+3],v[i+5]);
+      p.pad=Math.max(p.pad??0,Math.abs(x0-p.x),Math.abs(x1-p.x),Math.abs(z0-p.z),Math.abs(z1-p.z));
+      p.path.moveTo(v[i],v[i+1]);p.path.lineTo(v[i+2],v[i+3]);p.path.lineTo(v[i+4],v[i+5]);p.path.closePath();
     }
   }
   return {lake,layers};
@@ -90,6 +104,7 @@ function vehicle(ctx,p,design,color,brake) {
 
 export function createPlanView(canvas,pack) {
   const ctx=canvas.getContext('2d',{alpha:false});
+  if(!ctx)throw new Error('Canvas 2D unavailable');
   const {layers,lake}=compile(pack.plan);
   const start=pack.course.at(0);
   let scale=1, light, camera, last;
@@ -125,7 +140,7 @@ export function createPlanView(canvas,pack) {
     let paths=0;
     ctx.lineJoin='round';
     for(const layer of layers) for(const p of layer.values()){
-      if(!near(p,65))continue;
+      if(!near(p,Math.max(65,p.pad??0)))continue;
       ctx.fillStyle=ctx.strokeStyle=p.fill;
       ctx.lineWidth=.85/zoom;
       ctx.fill(p.path); ctx.stroke(p.path); paths++;
@@ -133,7 +148,7 @@ export function createPlanView(canvas,pack) {
     for(const o of pack.plan.objects) if(o.name==='grid' && near(o,5)) object(ctx,o);
     if(near(start,10)){
       ctx.save();ctx.translate(start.x,start.z);ctx.rotate(start.heading);
-      for(let i=-14;i<14;i++) for(let j=0;j<2;j++)
+      for(let i=-Math.floor(start.width*2);i<Math.floor(start.width*2);i++) for(let j=0;j<2;j++)
         rect(ctx,(i+j)%2?'#202735':'#fffbe2',i*.5,j*.5-.5,.51,.51);
       ctx.restore();
     }
