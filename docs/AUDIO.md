@@ -31,6 +31,7 @@ by observed RPM ratio when the game changes gear. The garage tour demonstrates
 all eight forward gears and their downshifts. Both profiles persist through
 audio resets and coexist in the field. A standalone build can preload
 `window.GT3_FORMULA` alongside `window.GT3_ONBOARD`.
+Each embedded bank is validated independently. A missing or invalid pack leaves the other profile available. Importing a pack in the garage refreshes the ONBOARD indicator without recreating the race.
 
 The user-supplied 127.22 s Belgian GP recording was analysed through the
 coherent onboard portion (roughly 0–103 s). Harmonic spacing across multiple

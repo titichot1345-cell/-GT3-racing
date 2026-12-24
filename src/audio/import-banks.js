@@ -24,3 +24,23 @@ export async function importBanks(files, sound, counts) {
   }
   return { installed, message: [bankStatus(sound, counts), ...errors].filter(Boolean).join(' | ') };
 }
+
+// Embedded packs are optional. A bad pack must not prevent garage startup.
+export function installEmbedded(source, sound, counts) {
+  const errors = [];
+  for (const [key, profile, label] of [
+    ['GT3_ONBOARD', 'flat6', 'Flat-6'], ['GT3_FORMULA', 'hybrid', 'F1 V6']
+  ]) {
+    const raw = source[key];
+    if (raw == null) continue;
+    try {
+      if (raw.profile !== profile) throw new Error('Unexpected recording profile');
+      counts.set(profile, sound.install(raw));
+    } catch {
+      errors.push('โหลด ' + label + ' ไม่สำเร็จ');
+    } finally {
+      if (Object.getOwnPropertyDescriptor(source, key)?.configurable) delete source[key];
+    }
+  }
+  return [bankStatus(sound, counts), ...errors].filter(Boolean).join(' | ');
+}

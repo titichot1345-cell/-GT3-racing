@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { importBanks } from '../src/audio/import-banks.js';
+import { importBanks, installEmbedded } from '../src/audio/import-banks.js';
 
 const file = (profile, count) => ({ name: profile, size: 40, text: async () => JSON.stringify({ profile, count }) });
 test('show both packs, keep the last valid count and skip oversized files', async () => {
@@ -25,4 +25,21 @@ test('show both packs, keep the last valid count and skip oversized files', asyn
   assert.equal(read, false);
   assert.equal(failed.installed, false);
   assert.match(failed.message, /Flat-6 • 7.*F1 V6 • 12.*large.*broken/);
+});
+
+test('embedded banks load independently even when one decoder fails', () => {
+  for (const broken of ['flat6', 'hybrid']) {
+    const source = { GT3_ONBOARD: { profile: 'flat6' }, GT3_FORMULA: { profile: 'hybrid' } };
+    const counts = new Map();
+    const status = installEmbedded(source, {
+      install({ profile }) {
+        if (profile === broken) throw Error('invalid clips');
+        return 6;
+      },
+      hasBank: id => counts.has(id)
+    }, counts);
+    assert.deepEqual([...counts.keys()], [broken === 'flat6' ? 'hybrid' : 'flat6']);
+    assert.match(status, /6 คลิป.*ไม่สำเร็จ/);
+    assert.deepEqual(source, {});
+  }
 });

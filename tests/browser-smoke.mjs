@@ -408,6 +408,8 @@ try {
   assert.match(await race.locator('#counter').innerText(),/04.*ONBOARD/);
   await race.locator('#listen').tap();
   await race.waitForFunction(()=>document.querySelector('#listening').textContent.includes('G1'));
+  await race.waitForFunction(() => document.querySelector('#listening').textContent.includes('G8 • เร่ง'));
+  await race.waitForFunction(() => document.querySelector('#listening').textContent.includes('G8 • ผ่อน'));
   await race.locator('#listen').tap();
   await race.locator('#next').tap();
   assert.doesNotMatch(await race.locator('#counter').innerText(),/ONBOARD/);
