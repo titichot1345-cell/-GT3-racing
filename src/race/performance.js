@@ -14,7 +14,7 @@ export function createMonitor(mobile) {
     if (load !== undefined) loadTime = load;
     return { ...preset };
   }
-  function sample(dt, auto, limit = 0) {
+  function sample(dt, auto) {
     if (dt <= 0) return null;
     duration += dt;
     frames++;
@@ -22,11 +22,10 @@ export function createMonitor(mobile) {
     const fps = frames / duration, ms = duration * 1000 / frames;
     const previous = scale;
     if (auto) {
-      const target = limit ? Math.min(limit, preset.target) : preset.target;
-      slow = fps < target * .83 ? slow + 1 : 0;
-      fast = fps > target * .97 ? fast + 1 : 0;
+      slow = fps < preset.target * .83 ? slow + 1 : 0;
+      fast = fps > preset.target * .97 ? fast + 1 : 0;
       if (slow >= 2 || fast >= 5) {
-        scale = Math.min(mobile ? preset.scale : 1, Math.max(.55, scale + (slow ? -.1 : .05)));
+        scale = Math.min(1, Math.max(.55, scale + (slow ? -.1 : .05)));
         slow = fast = 0;
       }
     }
@@ -34,24 +33,4 @@ export function createMonitor(mobile) {
     return { fps, ms, loadTime, scale, resize: Math.abs(previous - scale) > .001 };
   }
   return { configure, sample };
-}
-
-export function createFrameLimiter() {
-  let next = null, previous = null, active = null;
-  function reset() { next = previous = active = null; }
-  function sample(now, limit) {
-    if (limit !== active || previous === null || now < previous) {
-      active = limit; previous = now; next = now + 1000 / (limit || 60);
-      return 0;
-    }
-    if (limit && now + .5 < next) return null;
-    const elapsed = (now - previous) / 1000;
-    previous = now;
-    if (limit) {
-      const interval = 1000 / limit;
-      next += Math.max(1, Math.floor((now + .5 - next) / interval) + 1) * interval;
-    }
-    return elapsed;
-  }
-  return { reset, sample };
 }
