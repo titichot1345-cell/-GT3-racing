@@ -371,6 +371,57 @@ try {
   await race.locator('#garage').waitFor({state:'visible',timeout:60000});
   assert.match(await race.locator('#name').innerText(),/Albert Park/);
   assert.match(await race.locator('#details').innerText(),/5.278/);
+  await race.locator('#start').tap();
+  await race.waitForFunction(() => document.querySelector('#metrics').textContent.includes('PATHS'));
+  await race.keyboard.down('w');
+  await race.waitForFunction(() => Number(document.querySelector('#speed').textContent) > 12);
+  await race.keyboard.up('w');
+  assert.ok(await race.locator('#plan').isVisible());
+  assert.ok(await race.locator('#world').isHidden());
+  await race.locator('#view').tap();
+  assert.equal(await race.locator('#cameraMode').innerText(),'มุมกว้าง');
+  await race.waitForFunction(()=>document.querySelector('#metrics').textContent.includes('Hz'));
+  await race.locator('#pause').tap();
+  await race.locator('#exit').tap();
+  await race.locator('#options').tap();
+  const [download] = await Promise.all([race.waitForEvent('download'),race.locator('#exportStats').click()]);
+  const log=JSON.parse(await (await import('node:fs/promises')).readFile(await download.path(),'utf8'));
+  assert.ok(log.length<=120 && log.some(row=>row.hz>0 && row.wheels.length===4 && row.rivals.length===3));
+  await race.locator('#done').tap();
+  // Render the route in overlapping 48 m windows with no cars over the probes.
+  const green = await race.evaluate(async()=>{
+    const {createAlbertTrack}=await import('/src/race/albert.js');
+    const {createPlanView}=await import('/src/race/plan-view.js');
+    const pack=createAlbertTrack(), canvas=document.createElement('canvas');
+    canvas.style.cssText='width:192px;height:192px;position:fixed;left:-500px';
+    document.body.append(canvas);
+    const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+    const view=createPlanView(canvas,pack);
+    view.configure({scale:1/Math.min(2,devicePixelRatio)},'day');
+    let hits=0;
+    for(let d=0;d<5278;d+=24){
+      const p=pack.course.at(d);
+      view.resetCamera();
+      view.draw({physics:{state:{...p,speed:0}},cars:[]},[],false,3);
+      const image=ctx.getImageData(0,0,192,192).data;
+      for(let delta=-12;delta<12;delta++){
+        const {width}=pack.course.at(d+delta);
+        for(const fraction of [-.85,0,.85]){
+          const q=pack.course.at(d+delta,width*fraction);
+          const x=Math.floor(96+4*(q.x-p.x-Math.sin(p.heading)*7.68));
+          const y=Math.floor(96+4*(q.z-p.z+Math.cos(p.heading)*7.68));
+          if(x<0||x>=192||y<0||y>=192)throw Error('Probe outside canvas');
+          const i=4*(y*192+x);
+          if(image[i+1]>image[i]+18 && image[i+1]>image[i+2]+18)hits++;
+        }
+      }
+    }
+    view.dispose(); canvas.remove();
+    return hits;
+  });
+  assert.equal(green,0);
+  console.log('PASS Albert 2D grass exclusion across 15,840 pixel samples');
+  console.log('PASS Albert 2D launch, acceleration, metrics and camera');
   await race.locator('#trackChoice').selectOption('club');
   await race.locator('#garage').waitFor({state:'visible',timeout:60000});
   assert.equal(await race.locator('#name').innerText(),'Club Circuit');

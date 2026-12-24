@@ -89,3 +89,29 @@ test('five camera choices include two close road views and an external side view
   assert.ok(cameraModes[2].eye[2]<0&&cameraModes[3].eye[2]<cameraModes[2].eye[2]);
   assert.ok(cameraModes[4].eye[0]>4);
 });
+
+test('every projected ribbon keeps winding and the entire racing corridor stays asphalt',()=>{
+  for(const {name,vertices:v} of pack.plan.ribbons){
+    let sign;
+    for(let i=0;i<v.length;i+=9){
+      const area=(v[i+3]-v[i])*(v[i+8]-v[i+2])-(v[i+5]-v[i+2])*(v[i+6]-v[i]);
+      sign ??= Math.sign(area);
+      assert.ok(area*sign>0, name+' triangle '+i/9);
+    }
+  }
+  for(let d=0;d<ALBERT_LENGTH;d+=.5){
+    const {width}=course.at(d);
+    for(const f of [-.99,-.9,0,.9,.99]){
+      const {x,z}=course.at(d,width*f);
+      assert.equal(pack.surface(x,z),'road','distance '+d+' fraction '+f);
+    }
+  }
+});
+
+test('pit surface and height agree even when the reference height is below the lane',()=>{
+  for(let d=-200;d<=125;d++){
+    const p=course.at(d,-course.at(d).width-6);
+    assert.equal(pack.surface(p.x,p.z),'road');
+    assert.ok(Math.abs(course.ground(p.x,p.z,p.y-.04)-p.y-.012)<.003);
+  }
+});

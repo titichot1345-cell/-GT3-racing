@@ -15,3 +15,11 @@
 CI, build automation, deployment, releases, security, backups and AI review remain deferred pending compatibility and quota checks.
 
 The physics lab remains available alongside the sprint. Three.js is bundled into dist/ from a version-locked npm dependency; no runtime CDN is required. Real mobile hardware validation and real-car model calibration remain pending. Future stages are proposals, not activated features.
+
+## V2 development
+
+1. Core stabilization **in progress** — [Albert Park 2D and regression report](CORE-V2.md).
+   Phase 12 dual-bank import already landed via PR #16.
+2. Next verify frame pacing and camera behavior under sustained load, then validate
+   track widths, pit transitions and sector locations against additional survey data.
+3. Follow with handling, sound, racecraft, race management, graphics, performance and release QA.

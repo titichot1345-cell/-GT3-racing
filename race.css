@@ -2,7 +2,7 @@
 :root { --lime: #dcff40; --panel: #091521e8; --edge: max(16px, 3vw, env(safe-area-inset-left)); color-scheme: dark }
 body { margin: 0; color: white; background: #0a141d; font: 600 16px Arial, system-ui, sans-serif; user-select: none; touch-action: none; overflow: hidden }
 [hidden] { display: none !important }
-#world, main, section, #loading { position: fixed; inset: 0; width: 100%; height: 100dvh }
+#plan, #world, main, section, #loading { position: fixed; inset: 0; width: 100%; height: 100dvh }
 button, label, .tile { border: 1px solid #ffffff38; border-radius: 9px; background: var(--panel); color: white }
 button, label { font: inherit; min-height: 42px; min-width: 44px; padding: 7px 14px; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent }
 button:active, button.pressed { transform: scale(.96); border-color: white; filter: brightness(1.4) }
