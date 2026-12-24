@@ -73,9 +73,11 @@ export function createAlbertTrack(course=albertCourse()) {
     return side*(p.width+Math.max(1.9,extra));
   };
   const roadEdge=(d,side)=>side*course.at(d).width;
+  const pitWidth=14; // FIA/F1 post-2022 pit lane width, metres.
+  const pitInner=d=>roadEdge(d,-1)-.45;
   const pitOuter=(d)=>{
     const q=pitDistance(d), f=clamp((q+340)/85,0,1)*clamp((226-q)/75,0,1);
-    return Math.min(edge(d,-1),-(course.at(d).width+3+16*f));
+    return Math.min(edge(d,-1),pitInner(d)-pitWidth*f-.45);
   };
   const asphalt=asphaltMap();
   function ribbon(name, sides, heights, color, alt, filter=()=>true) {
@@ -133,11 +135,11 @@ export function createAlbertTrack(course=albertCourse()) {
       ribbon('wall-back',[d=>o(d)+side*.34,d=>o(d)+side*.34],[()=>.97,flat],PALETTE.steel,null,filter);
     }
     wall(yard);
-    if(side===-1)wall(d=>r(d)-1.25,d=>pitDistance(d)>-220&&pitDistance(d)<136);
+    if(side===-1)wall(d=>r(d)-.18,d=>pitDistance(d)>-220&&pitDistance(d)<136);
   }
   const onPit=d=>pitDistance(d)>-330&&pitDistance(d)<215;
-  ribbon('road-pit',[d=>roadEdge(d,-1)-1.56,d=>pitOuter(d)+.45],[()=>.012,()=>.012],0x667789,null,onPit);
-  ribbon('pit-mark',[d=>roadEdge(d,-1)-2.1,d=>roadEdge(d,-1)-2.28],[()=>.024,()=>.024],0x8cd1ec,null,onPit);
+  ribbon('road-pit',[pitInner,d=>pitOuter(d)+.45],[()=>.012,()=>.012],0x667789,null,onPit);
+  ribbon('pit-mark',[d=>pitInner(d)-.35,d=>pitInner(d)-.53],[()=>.024,()=>.024],0x8cd1ec,null,onPit);
 
   // Ground and an illustrated lake. Trees and buildings are independently
   // generated from the original asset study rather than imported artwork.
