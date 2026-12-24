@@ -67,3 +67,13 @@ accelerated Canvas 2D only in the benchmark. The game keeps browser defaults.
 The physics integrator still advances in 1/120 s steps. Long frames are capped
 at 160 ms of catch-up, so simulation can lag wall time. Profile on mobile
 before drawing conclusions about production performance.
+
+## Garage UI update
+
+The race setup screen uses a dark motorsport palette with a lime primary action.
+Its circuit outline is projected from the active course points. The start marker
+uses the same zero-distance point as the HUD. Track, laps, stint setup, car
+selection, specifications and recording preview remain available. The direct
+solo action invokes the existing one-car practice session. Local GLB import
+is under settings. The existing index.html physics lab and driving HUD stay
+unchanged. Layout tests cover compact portrait and landscape viewports.
