@@ -375,6 +375,42 @@ try {
   await race.locator('#garage').waitFor({state:'visible',timeout:60000});
   assert.equal(await race.locator('#name').innerText(),'Club Circuit');
   console.log('PASS original Albert Park circuit selection and return to Club Circuit');
+  // Test local imports with silent data fixtures (no private recordings in Git).
+  const clips = [];
+  const pcm = Buffer.alloc(6400).toString('base64');
+  const add = (kind,event=false)=>clips.push({kind,rpm:event?0:6000,cycles:event?0:5,pcm});
+  add('pit');
+  for(let g=1;g<=6;g++){
+    add('drive'+g);add('coast'+g);
+    if(g>1)add('up'+g,true);
+    if(g<6)add('down'+g,true);
+  }
+  const hybrid = [];
+  for(const kind of ['drive','coast'])for(const rpm of [8000,12000]){
+    hybrid.push({kind,rpm,cycles:5,pcm:Buffer.alloc(2*32000*120*5/rpm).toString('base64')});
+  }
+  for(const [kind,fromRPM,toRPM] of [['up',12000,10000],['down',8500,10500]]){
+    hybrid.push({kind,rpm:0,cycles:0,fromRPM,toRPM,pcm});
+  }
+  await race.locator('#options').tap();
+  for(const [profile,entries] of [['flat6',clips],['hybrid',hybrid]]){
+    await race.locator('#onboard').setInputFiles({name:profile+'.gt3audio',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify({format:'onboard-1',profile,rate:32000,clips:entries}))});
+    await race.waitForFunction(label=>document.querySelector('#bankStatus').textContent.includes(label),
+      profile==='hybrid'?'F1 V6':'Flat-6');
+  }
+  await race.locator('#done').tap();
+  await race.locator('#prev').tap();
+  assert.match(await race.locator('#counter').innerText(),/04.*ONBOARD/);
+  await race.locator('#listen').tap();
+  await race.waitForFunction(()=>document.querySelector('#listening').textContent.includes('G1'));
+  await race.locator('#listen').tap();
+  await race.locator('#next').tap();
+  assert.doesNotMatch(await race.locator('#counter').innerText(),/ONBOARD/);
+  await race.locator('#next').tap();
+  assert.match(await race.locator('#counter').innerText(),/02.*ONBOARD/);
+  console.log('PASS simultaneous independent Formula and Porsche onboard imports and Formula preview');
+
   assert.deepEqual(sprint.errors, []);
   assert.deepEqual(sprint.external, []);
   await sprint.context.close();

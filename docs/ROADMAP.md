@@ -9,7 +9,8 @@
 8. Phase 8 — Track lighting and car shadows. Three sky presets, material-specific reflections and scalable shadows merged via PR #8 at `6cdc0572`. The Spa route, runoff collision and cartoon circuit update merged via PR #9 at `e4868b05`.
 9. Phase 9 — Multi-lap races, sector clocks, session best laps and finish classification. Merged via PR #10.
 10. Phase 10 — [Albert Park and race dynamics](ALBERT-PARK.md). Modern mapped circuit with original scenery, four independent terrain contacts, grade effects, Ackermann steering and five camera modes. Merged via PR #11.
-11. Phase 11 — [Stint management](STINT.md). Independent tyre temperature/wear, wet and dry compounds, fuel consumption and mass, configurable pre-race setup and live HUD.
+11. Phase 11 — [Stint management](STINT.md). Independent tyre temperature/wear, wet and dry compounds, fuel consumption and mass, configurable pre-race setup and live HUD. Merged via PR #12.
+12. Phase 12 — [Formula onboard audio](AUDIO.md). Add a dedicated eight-speed V6 recording bank, preserve both recorded profiles and route playback through race telemetry.
 
 CI, build automation, deployment, releases, security, backups and AI review remain deferred pending compatibility and quota checks.
 

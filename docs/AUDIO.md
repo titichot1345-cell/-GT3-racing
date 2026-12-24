@@ -8,7 +8,7 @@ In **ตั้งค่า**, adjust master, engine, opponents and track effects
 
 ### Six-speed onboard recordings
 
-In **ตั้งค่า**, open **ชุดเสียงพิตและเกียร์ 1–6** and select a local `.gt3audio` file. Select a Porsche or practice car 02 or 03. **ONBOARD** confirms the recorded engine is active. **ลองเสียง** runs a 33.5-second listening sequence from low revs through all six gears and back down. A standalone build can preload the same data as `window.GT3_ONBOARD` before startup. The repository contains the player and tests. Recordings stay local and are cleared on reload.
+In **ตั้งค่า**, open **ชุดเสียงบันทึกจริง** and select a local `.gt3audio` file. Select a Porsche or practice car 02 or 03. **ONBOARD** confirms the recorded engine is active. **ลองเสียง** runs a 33.5-second listening sequence from low revs through all six gears and back down. A standalone build can preload the same data as `window.GT3_ONBOARD` before startup. The repository contains the player and tests. Recordings stay local and are cleared on reload.
 
 A matching pack replaces both the procedural engine and optional WAV layers on that profile. The other vehicles retain their own engine types. Tyres, environmental effects and opponent positioning still use the race mixer. A rejected file leaves any working pack intact.
 
@@ -17,6 +17,31 @@ A matching pack replaces both the procedural engine and optional WAV layers on t
 - Race playback uses the selected vehicle's crank RPM directly. The Porsche setup shifts near 8,850 RPM under load. Older generic simulations can still map 1,000–7,300 simulator RPM to approximately 1,600–8,845 source RPM. The garage onboard preview is a scripted listening sequence. Recording labels are acoustic estimates.
 - Packs are JSON up to 12,500,000 bytes. Set `format` to `onboard-1`, `profile` to `flat6`, and `rate` to an integer from 22,050 to 48,000 Hz. Each of at most 120 entries in `clips` has a `kind`, integer `rpm`, integer `cycles` and base64 `pcm` containing signed little-endian 16-bit mono audio. Allow 256 samples to five seconds per clip, with at most 12,000,000 base64 characters overall.
 - Supply at least one loop for `pit`, `drive1` through `drive6` and `coast1` through `coast6`. Each loop must span at least two 720-degree cycles. Its nominal 800–10,000 RPM must agree with `120 * cycles * rate / sampleCount` within 60 RPM. Supply one shot per destination gear from `up2` to `up6` and `down5` to `down1`, setting both RPM and cycles to zero.
+
+### Eight-speed Formula onboard recordings (Phase 12)
+
+A second independently installed pack with `profile: "hybrid"` activates the
+recorded engine for Formula and practice car 04, without replacing the Porsche
+bank. In the same local JSON format, supply at least two distinct RPM anchors
+each for `drive` and `coast` (4,500–16,000 RPM), plus recorded one-shots
+`up` and `down` with zero cycles/RPM and integer `fromRPM`/`toRPM` estimates
+in that same range. The direction must match the RPM change. The sampler
+follows the game's crank RPM and load, blends loops, and selects shift events
+by observed RPM ratio when the game changes gear. The garage tour demonstrates
+all eight forward gears and their downshifts. Both profiles persist through
+audio resets and coexist in the field. A standalone build can preload
+`window.GT3_FORMULA` alongside `window.GT3_ONBOARD`.
+
+The user-supplied 127.22 s Belgian GP recording was analysed through the
+coherent onboard portion (roughly 0–103 s). Harmonic spacing across multiple
+orders estimates 720-degree engine cycle rates. The private bank uses 14
+acceleration anchors (8,040–11,820 RPM), 16 lift/deceleration anchors
+(6,970–11,220 RPM), 19 upshift and 9 downshift one-shots. Loops use resampling,
+phase alignment, overlap at the seam and level adjustment of existing PCM
+only. Load classification and RPM are approximate; exact source gear and
+throttle telemetry are absent. There is no confirmed pit or stationary idle
+take; low game RPM retimes the lowest available anchor. No source audio,
+PCM or private data is committed to the repository.
 
 ### Optional WAV recordings
 

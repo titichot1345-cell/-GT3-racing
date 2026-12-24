@@ -153,9 +153,10 @@ export function createMixer(rate, seed = 1931) {
   const lateL = pipe(.0817, .43, 3400), lateR = pipe(.1059, .39, 3150);
   const wash = low(6), rough = low(115), dcL = low(26), dcR = low(26);
   const bank = [], recordings = [];
-  let onboard, factory;
+  const onboard = new Map();
+  let factory;
   function setOnboard(pack, makeVoice) {
-    onboard = pack;
+    onboard.set(pack.profile, pack);
     factory = makeVoice;
     bank.length = 0;
   }
@@ -177,12 +178,12 @@ export function createMixer(rate, seed = 1931) {
       impact = frame.impact;
       lastContact = frame.contacts;
     }
-    if (lastGear && self.gear !== lastGear && self.name !== onboard?.profile) clonk = .45;
+    if (lastGear && self.gear !== lastGear && !onboard.has(self.name)) clonk = .45;
     lastGear = self.gear;
     for (let i = 0; i < frame.voices.length; i++) {
       const info = frame.voices[i];
       if (!bank[i] || bank[i].name !== info.name) {
-        const voice = info.name === onboard?.profile ? factory(onboard, rate, i) : motor(info.name, !i);
+        const voice = onboard.has(info.name) ? factory(onboard.get(info.name), rate, i) : motor(info.name, !i);
         bank[i] = { name: info.name, voice };
       }
       bank[i].voice.set(info);
@@ -191,7 +192,7 @@ export function createMixer(rate, seed = 1931) {
     let sum = 0;
     for (const s of recordings) {
       s.speed = clamp(self.rpm / s.rpm, 2);
-      s.target = s.name === self.name && self.name !== onboard?.profile ? clamp(1 - Math.abs(Math.log2(self.rpm / s.rpm)) / .61) : 0;
+      s.target = s.name === self.name && !onboard.has(self.name) ? clamp(1 - Math.abs(Math.log2(self.rpm / s.rpm)) / .61) : 0;
       sum += s.target * s.target;
     }
     for (const s of recordings) s.target /= Math.max(1, Math.sqrt(sum));
