@@ -3,6 +3,7 @@ import { createPhysics, CAR, STEP } from '../physics/engine.js';
 import { vehicleFor } from '../physics/vehicles.js';
 import { angle, clamp } from './course.js';
 import { roadContact } from './road-contact.js';
+import { driveRival, separateRivals } from './ai.js';
 import { lapCount, newTiming, recordCrossings, orderedCars, trackGap } from './timing.js';
 
 function assistedInput(course, player, state, input, cars) {
@@ -36,7 +37,7 @@ function assistedInput(course, player, state, input, cars) {
 export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions = null) {
   const totalLaps = lapCount(laps);
   const specs = Array.from({ length: count }, (_, i) => vehicleFor(fleet[i]?.title));
-  const physics = createPhysics(specs[0], stintOptions && {...stintOptions, distance: course.length * totalLaps}), state = physics.state;
+  const physics = createPhysics(specs[0], stintOptions && {...stintOptions, distance: course.length * totalLaps}, { raceHandling: true }), state = physics.state;
   const cars = Array.from({ length: count }, (_, i) => ({
     spec: specs[i], speedAt: specs[i] === CAR ? course.speedAt : course.speedPlan(specs[i]),
     distance: -6 - (count - i - 1) * 8, offset: i % 2 ? 1.5 : -1.5, lane: 0,
@@ -142,50 +143,11 @@ export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions
     for (let i=0;i<count;i++) previous[i]=cars[i].distance;
     session.time += STEP;
     session.flash = Math.max(0, session.flash - STEP);
+    const weatherGrip = state.stint?.weather === "wet" ? COMPOUNDS.wet.wet : 1;
     for (let i = 1; i < count; i++) {
-      const car = cars[i];
-      let ahead, aheadGap = 21;
-      for (const other of cars) {
-        if (other === car) continue;
-        const separation = trackGap(other.distance, car.distance, course.length);
-        if (separation > 0 && separation < aheadGap &&
-            Math.abs(other.offset - car.offset) < 2.2) {
-          ahead = other;
-          aheadGap = separation;
-        }
-      }
-      if (ahead) car.lane = ahead.offset >= 0 ? -1.8 : 1.8;
-      else if (Math.abs(trackGap(car.distance, player.distance, course.length)) > 24) car.lane = Math.sin(car.distance / 92 + i) * 1.45;
-      const gap = trackGap(car.distance, player.distance, course.length);
-      if (Math.abs(gap) < 10 && Math.abs(car.offset - player.offset) > 2.06) {
-        const sign = Math.sign(car.offset - player.offset);
-        if (sign * (car.lane - player.offset) < 2.4) {
-          const edge = course.at(car.distance).width - 1.15;
-          car.lane = clamp(player.offset + sign * 2.4, -edge, edge);
-        }
-      }
-      car.offset += clamp(car.lane - car.offset, -STEP * 2.6, STEP * 2.6);
-      for (const other of rivals) {
-        if (other === car || Math.abs(trackGap(other.distance, car.distance, course.length)) >= 4.8) continue;
-        if (Math.abs(other.offset - car.offset) < 2.1) {
-          car.offset = other.offset + (car.offset >= other.offset ? 2.1 : -2.1);
-        }
-      }
-      const spec = car.spec;
-      const weatherGrip = state.stint?.weather === "wet" ? COMPOUNDS.wet.wet : 1;
-      const target = car.speedAt(car.distance + 6) * (.78 + .045 * i) * Math.sqrt(weatherGrip);
-      // Rivals follow a speed plan with a traction and power ceiling.
-      // They do not run three extra wheel solvers on the mobile main thread.
-      const pressure = .5 * spec.airDensity * car.speed ** 2;
-      const grip = weatherGrip * spec.grip * (spec.gravity + pressure * spec.liftArea / spec.mass);
-      const accel = spec.powerKW ? .78 * Math.min(grip * spec.rearLoadFraction,
-        (1000 * spec.powerKW * spec.efficiency / Math.max(1, car.speed) -
-        pressure * spec.dragArea) / spec.mass) : 5.3 - car.speed * .055;
-      car.speed += clamp(target - car.speed, -(spec.powerKW ? .85 * grip : 12) * STEP, accel * STEP);
-      if (ahead && aheadGap < 5.6) car.speed = Math.min(car.speed, ahead.speed);
-      car.distance += car.speed * STEP;
-      car.spin += car.speed * STEP / spec.wheelRadius;
+      driveRival(course, cars[i], cars, i, weatherGrip, STEP);
     }
+    separateRivals(course, rivals);
     updatePlayer(input);
     // Contact resolution changes the velocity after the tyre solver.
     player.speed = state.speed = Math.hypot(state.vx, state.vz);

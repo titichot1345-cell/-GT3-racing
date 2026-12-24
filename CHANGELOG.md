@@ -6,3 +6,4 @@
 - Added optional local driving diagnostics and regression checks.
 - Cached the static minimap route and added a repeatable browser benchmark.
 - Redesigned the pre-race garage with a live circuit outline, clearer car/track/setup controls, a direct solo practice action and compact mobile layouts. Moved GLB import to settings.
+- Tuned AI pace and geometry-based racing lines, anticipatory traffic braking and clear-lane overtaking. Added race-only tyre response tuning to reduce cornering slide without increasing peak grip.
