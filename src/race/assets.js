@@ -61,6 +61,35 @@ export function practicePack(circuit = 'club') {
   return { title: 'Club Circuit', course, track, fleet, surface: (x, z) => sample(x, z) || 'grass' };
 }
 
+// Clone only the scene nodes; static geometry and textures stay shared.
+// Each entry has independent body/wheel transforms so racing pose never leaks.
+export function cloneRaceModel(source, index) {
+  const car = source.car.clone(true);
+  const nodes = new Map();
+  function map(a,b) {
+    nodes.set(a,b);
+    a.children.forEach((child,i)=>map(child,b.children[i]));
+  }
+  map(source.car,car);
+  // Repaint procedural copies (imported liveries remain intact).
+  const imported = source.car.userData.kind === 'vehicle';
+  const paints = new Map();
+  if (!imported) car.traverse(o=>{
+    if (o.material?.name !== 'paint') return;
+    if (!paints.has(o.material)) {
+      const material = o.material.clone();
+      material.color.setHex([0xf4eee4,0x258ae9,0xffc012,0x169475][index%4]);
+      paints.set(o.material,material);
+    }
+    o.material = paints.get(o.material);
+  });
+  const wheelVisuals = Object.fromEntries(Object.entries(source.wheelVisuals).map(([id,w])=>[
+    id, {pivot:nodes.get(w.pivot),roll:nodes.get(w.roll),...(w.pad?{pad:nodes.get(w.pad)}:{})}
+  ]));
+  return {car,body:nodes.get(source.body),wheelVisuals,title:source.title,
+    ...(imported ? {lodSource:source} : {})};
+}
+
 function importedVehicle(car) {
   const wheelVisuals = {};
   for (const name of ['FL', 'FR', 'RL', 'RR']) {

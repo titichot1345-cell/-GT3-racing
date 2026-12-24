@@ -426,7 +426,7 @@ try {
   for (const size of [{width:320,height:568},{width:390,height:844},{width:568,height:320},{width:1280,height:720}]){
     await race.setViewportSize(size);
     const layout = await race.evaluate(() => {
-      const ids = ['trackChoice','laps','stintSetup','prev','next','specs','options','listen','quickSolo','start'];
+      const ids = ['trackChoice','laps','classGrid','stintSetup','prev','next','specs','options','listen','quickSolo','start'];
       return ids.map(id=>{const r=document.getElementById(id).getBoundingClientRect();
         return {id,inside:r.width>0&&r.height>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth+.5&&r.bottom<=innerHeight+.5};});
     });
@@ -485,6 +485,25 @@ try {
   await race.locator('#next').tap();
   assert.match(await race.locator('#counter').innerText(),/02.*ONBOARD/);
   console.log('PASS simultaneous independent Formula and Porsche onboard imports and Formula preview');
+  // The selected model remains the player while the same-class grid fills
+  // from separate models. Mixed retains the original four selectable entries.
+  await race.locator('#classGrid').selectOption('class');
+  await race.locator('#prev').tap();
+  await race.locator('#prev').tap();
+  assert.match(await race.locator('#classGrid option:checked').innerText(), /Formula/);
+  await race.locator('#start').tap();
+  await race.waitForFunction(()=>document.querySelector('#rank').textContent.includes('/ 4'));
+  assert.match(await race.locator('#sessionType').innerText(),/FORMULA/);
+  await race.locator('#pause').tap();
+  await race.locator('#exit').tap();
+  await race.locator('#classGrid').selectOption('mixed');
+  await race.locator('#start').tap();
+  await race.waitForFunction(()=>document.querySelector('#rank').textContent.includes('/ 4'));
+  assert.match(await race.locator('#sessionType').innerText(),/MIXED/);
+  await race.locator('#pause').tap();
+  await race.locator('#exit').tap();
+  assert.equal(await race.locator('#classGrid').inputValue(),'mixed');
+  console.log('PASS Formula-only and mixed grids, four entries and setup persistence');
 
   assert.deepEqual(sprint.errors, []);
   assert.deepEqual(sprint.external, []);

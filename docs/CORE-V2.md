@@ -114,3 +114,28 @@ Porsche, AMG and Formula at 100, 160 and 220 km/h, grip budgets, wet/dry
 AI limits, clear/blocked passing lanes, bounded rival contacts and the
 Albert Park lap comparison. Human difficulty and physical-device handling
 remain to be evaluated.
+
+## Class-matched race entries
+
+The selectable roster remains the original four built-in choices (three GT3
+profiles and one Formula profile). Default same-class races contain four
+entries from the selected class; the existing mixed grid remains selectable.
+Missing entries are filled from available same-class cars with independent
+body and wheel nodes. Clones are not new car designs, and imported liveries
+are preserved. Imported copies share static geometry and LOD meshes' buffers.
+Single-car practice still uses one driver. The mode is saved locally and
+retained on retry, exit and track changes.
+
+The new garage grid control selects the field rather than changing vehicle
+performance. Formula opponents use the existing Formula physics and engine
+voice, not a GT3 powertrain with an artificially raised speed. Rendering
+continues to hide inactive entries, and finish classification includes an
+entry number to distinguish repeat models. No track geometry or lab physics
+changes are included. Physical-device performance and user difficulty
+feedback remain pending.
+
+A deterministic assisted Albert Park run (full throttle, no stint settings,
+three-lap session) completed first flying laps in 161.48–163.88 simulated
+seconds for the four-entry GT3 group, and 128.15–131.64 s for the Formula
+group. Both recorded zero player contacts. These are model-level checks,
+not measured real-car lap times or human playtest difficulty.

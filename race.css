@@ -279,8 +279,8 @@ progress { position: absolute; bottom: 0; width: 100%; height: 6px; accent-color
 .sessionTag::before {content:"";display:inline-block;background:var(--lime);width:28px;height:3px;vertical-align:middle;margin-right:12px}
 #name {font:1000 italic clamp(38px,5.8vw,84px)/1.02 Arial,sans-serif;letter-spacing:-.055em;text-transform:uppercase;margin:14px 0;overflow-wrap:anywhere}
 #details {color:var(--muted);font-size:clamp(12px,1.3vw,17px)}
-.raceFields {display:grid;grid-template-columns:2fr 1fr;gap:12px;margin:clamp(15px,3.6vh,42px) 0 10px;max-width:510px}
-#trackSetup,#raceSetup {display:grid;min-width:0;margin:0;gap:5px}
+.raceFields {display:grid;grid-template-columns:1.7fr .8fr 1.2fr;gap:12px;margin:clamp(15px,3.6vh,42px) 0 10px;max-width:510px}
+#trackSetup,#raceSetup,#gridSetup {display:grid;min-width:0;margin:0;gap:5px}
 .raceFields label {color:var(--muted);cursor:default}
 #garage select,#garage #stintSetup {
   width:100%;max-width:510px;min-width:0;min-height:44px;border:1px solid #ffffff30;
@@ -331,7 +331,7 @@ progress { position: absolute; bottom: 0; width: 100%; height: 6px; accent-color
   #name {font-size:clamp(20px,3.6vw,32px);margin:5px 0}
   .sessionTag {font-size:10px}
   .raceFields {margin:6px 0;gap:5px}
-  #trackSetup,#raceSetup {gap:1px}
+  #trackSetup,#raceSetup,#gridSetup {gap:1px}
   #garage select,#garage #stintSetup {font-size:12px;min-height:32px;padding:3px 6px}
   #garage #dock {padding-top:6px;gap:3%;grid-template-columns:1.65fr 1fr}
   #garage #start {min-height:52px}
