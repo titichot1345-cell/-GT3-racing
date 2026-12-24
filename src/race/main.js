@@ -1,3 +1,4 @@
+import { bankStatus, importBanks } from '../audio/import-banks.js';
 import { showSpecs } from './specs.js';
 import { COMPOUNDS } from '../physics/stint.js';
 import { STEP } from '../physics/engine.js';
@@ -348,23 +349,23 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+const bankCounts = new Map();
+el('bankStatus').textContent = bankStatus(sound, bankCounts);
 el('onboard').onchange = async e => {
-  const file = e.target.files[0];
-  if (!file) return;
+  const picker = e.target;
+  const files = [...picker.files];
+  if (!files.length) return;
   stopPreview();
+  picker.disabled = true;
   try {
-    if (file.size > 12500000) throw new Error('ชุดเสียงมีขนาดใหญ่เกินไป');
-    const raw = JSON.parse(await file.text());
-    const count = sound.install(raw);
-    el('bankStatus').textContent = (raw.profile === 'hybrid' ? 'F1 V6' : 'Flat-6') + ' • ' + count + ' คลิป';
-    if (mode === 'garage') selectCar(0);
-  } catch {
-    el('bankStatus').textContent = 'เปิดชุดเสียงไม่สำเร็จ ตรวจไฟล์ .gt3audio';
+    const result = await importBanks(files, sound, bankCounts);
+    el('bankStatus').textContent = result.message;
+    if (result.installed && mode === 'garage') selectCar(0);
+  } finally {
+    picker.value = '';
+    picker.disabled = false;
   }
-  e.target.value = '';
 };
-const bankLabels = ['flat6','hybrid'].filter(name=>sound.hasBank(name)).map(name=>name==='hybrid'?'F1 V6':'Flat-6');
-if (bankLabels.length) el('bankStatus').textContent = bankLabels.join(' / ') + ' • ใช้เสียงบันทึกจริง';
 el('files').onchange = async e => {
   const files = [...e.target.files];
   if (files.length) await load(files,'imported');

@@ -393,12 +393,16 @@ try {
     hybrid.push({kind,rpm:0,cycles:0,fromRPM,toRPM,pcm});
   }
   await race.locator('#options').tap();
-  for(const [profile,entries] of [['flat6',clips],['hybrid',hybrid]]){
-    await race.locator('#onboard').setInputFiles({name:profile+'.gt3audio',mimeType:'application/json',
-      buffer:Buffer.from(JSON.stringify({format:'onboard-1',profile,rate:32000,clips:entries}))});
-    await race.waitForFunction(label=>document.querySelector('#bankStatus').textContent.includes(label),
-      profile==='hybrid'?'F1 V6':'Flat-6');
-  }
+  const packs = [['flat6', clips], ['hybrid', hybrid]].map(([profile, entries]) => ({
+    name: profile + '.gt3audio', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({format:'onboard-1',profile,rate:32000,clips:entries}))
+  }));
+  await race.locator('#onboard').setInputFiles(packs);
+  await race.waitForFunction(() => /Flat-6.*F1 V6/.test(document.querySelector('#bankStatus').textContent));
+  await race.locator('#onboard').setInputFiles({
+    name: 'broken.gt3audio', mimeType: 'application/json', buffer: Buffer.from('{')
+  });
+  await race.waitForFunction(() => /Flat-6.*F1 V6.*broken/.test(document.querySelector('#bankStatus').textContent));
   await race.locator('#done').tap();
   await race.locator('#prev').tap();
   assert.match(await race.locator('#counter').innerText(),/04.*ONBOARD/);

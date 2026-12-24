@@ -8,7 +8,7 @@ In **ตั้งค่า**, adjust master, engine, opponents and track effects
 
 ### Six-speed onboard recordings
 
-In **ตั้งค่า**, open **ชุดเสียงบันทึกจริง** and select a local `.gt3audio` file. Select a Porsche or practice car 02 or 03. **ONBOARD** confirms the recorded engine is active. **ลองเสียง** runs a 33.5-second listening sequence from low revs through all six gears and back down. A standalone build can preload the same data as `window.GT3_ONBOARD` before startup. The repository contains the player and tests. Recordings stay local and are cleared on reload.
+In **ตั้งค่า**, open **ชุดเสียงบันทึกจริง** and select one or both local `.gt3audio` files together. The status lists both installed profiles. For repeated profiles the last valid file wins. Failed imports leave installed packs intact. Select a Porsche or practice car 02 or 03. **ONBOARD** confirms the recorded engine is active. **ลองเสียง** runs a 33.5-second listening sequence from low revs through all six gears and back down. A standalone build can preload the same data as `window.GT3_ONBOARD` before startup. The repository contains the player and tests. Recordings stay local and are cleared on reload.
 
 A matching pack replaces both the procedural engine and optional WAV layers on that profile. The other vehicles retain their own engine types. Tyres, environmental effects and opponent positioning still use the race mixer. A rejected file leaves any working pack intact.
 
