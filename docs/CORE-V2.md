@@ -2,9 +2,9 @@
 
 ## Scope and use
 
-Start the built site at index.html, follow GT3 • Race, then select Albert Park 2D.
-Club Circuit, imported packs and the physics lab retain their existing renderers.
-Albert uses Canvas 2D in the garage and race. The prior Three.js track data still
+Start the built site at index.html; the Albert Park 2D garage opens directly.
+All playable circuits use Canvas 2D in the garage and race. The old
+physics lab retains its original renderer at lab.html. The prior Three.js track data still
 supplies geometry, contacts and walls. No new map or replacement physics engine
 is required. See [map sources and limitations](ALBERT-PARK.md).
 
@@ -75,7 +75,7 @@ Its circuit outline is projected from the active course points. The start marker
 uses the same zero-distance point as the HUD. Track, laps, stint setup, car
 selection, specifications and recording preview remain available. The direct
 solo action invokes the existing one-car practice session. Local GLB import
-is under settings. The existing index.html physics lab and driving HUD stay
+is under settings. The existing physics lab at lab.html and driving HUD stay
 unchanged. Layout tests cover compact portrait and landscape viewports.
 
 ## Racecraft and simcade handling update

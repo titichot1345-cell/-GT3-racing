@@ -1,10 +1,10 @@
 import { createAlbertTrack, createMappedTrack } from './albert.js';
-import { cartoonTrack } from './cartoon.js';
 import { buildBarriers } from './barriers.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCourse, practiceCourse, racingLine } from './course.js';
-import { buildSurface, splitTrack } from './detail.js';
+import { buildSurface } from './detail.js?v=2d-r1';
+import { projectTrack } from './track-plan.js?v=2d-r1';
 import { createRaceCar, raceCarDesigns } from '../renderer/race-car.js';
 import { mappedCircuits } from './mapped-data.js';
 
@@ -41,6 +41,7 @@ function practiceTrack(course) {
   for (const side of [-1, 1]) {
     strip(side * course.wallOffset, 1, 0x1977bb, 0xfff5d3, true);
     strip(side * course.wallOffset, side * course.wallOffset + side * .25, 0x172b46);
+    group.children.at(-1).userData.planKind='wall-cap';
   }
   return group;
 }
@@ -54,7 +55,8 @@ export function practicePack(circuit = 'club') {
   for (let i = 1; i <= 3; i++) track.children[i].userData.surface = i === 1 ? 'road' : 'kerb';
   const sample = buildSurface(track);
   course.ground = (x, z, y) => y ?? sample(x, z) ?? 'grass';
-  return { title: 'Club Circuit', course, track, fleet, surface: (x, z) => sample(x, z) || 'grass' };
+  const plan=projectTrack(track,course);
+  return { title: 'Club Circuit', course, track, fleet, plan, surface: (x, z) => sample(x, z) || 'grass' };
 }
 
 // Clone only the scene nodes; static geometry and textures stay shared.
@@ -181,14 +183,12 @@ export async function localPack(files, circuit = 'imported') {
     for(let i=1;i<=3;i++)club.children[i].userData.surface=i===1?'road':'kerb';
     const sample=buildSurface(club);
     course.ground=(x,z,y)=>y??sample(x,z)??'grass';
-    return {title:'Club Circuit',course,track:club,fleet,surface:(x,z)=>sample(x,z)??'grass'};
+    return {title:'Club Circuit',course,track:club,fleet,plan:projectTrack(club,course),surface:(x,z)=>sample(x,z)??'grass'};
   }
   const surface = buildSurface(track);
   const course = createCourse(racingLine(track.userData.name, track.userData.route, surface));
   course.resolveWall = buildBarriers(track);
   course.ground = surface;
-  cartoonTrack(track);
-  prepareTrack(track);
-  splitTrack(track);
-  return { course, track, fleet, surface, title: track.userData.name };
+  const plan=projectTrack(track,course);
+  return { course, track, fleet, plan, surface, title: track.userData.name };
 }

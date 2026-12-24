@@ -7,7 +7,9 @@ import { createLocalServer } from '../scripts/serve.mjs';
 
 test('build bundles exact local Three.js modules and license; local HTTP works', async () => {
   execFileSync(process.execPath, ['scripts/build.mjs']);
-  const html = await readFile('dist/index.html', 'utf8');
+  const entry = await readFile('dist/index.html', 'utf8');
+  assert.match(entry,/location.replace\('race.html'/);
+  const html = await readFile('dist/lab.html', 'utf8');
   const map = JSON.parse(html.match(/<script type="importmap">([^<]+)<\/script>/)[1]);
   assert.equal(map.imports.three, './vendor/three.module.min.js');
   assert.ok(!html.includes('cdn.jsdelivr.net'));
@@ -29,7 +31,7 @@ test('build bundles exact local Three.js modules and license; local HTTP works',
       '/src/physics/powertrain.js', '/src/physics/assists.js',
       '/src/physics/suspension.js', '/src/physics/phase1-reference.js', '/src/renderer/webgl.js', '/src/renderer/vehicle.js',
       '/vendor/three.module.min.js', '/vendor/three.core.min.js',
-      '/vendor/loaders/GLTFLoader.js', '/vendor/utils/BufferGeometryUtils.js', '/race.html']) {
+      '/vendor/loaders/GLTFLoader.js', '/vendor/utils/BufferGeometryUtils.js', '/race.html', '/lab.html']) {
       const res = await fetch(url + file);
       assert.equal(res.status, 200, file); assert.ok((await res.arrayBuffer()).byteLength > 0);
     }

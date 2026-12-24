@@ -1,5 +1,7 @@
 # Unreleased • V2 core
 
+- Make index.html enter the Albert Park 2D garage; use Canvas 2D for every circuit, including projected Club and imported surfaces. Keep the original test lab separately at lab.html.
+
 - Prepare a complete static Pages build, including the no-Jekyll marker, local Three.js runtime and mapped-circuit license.
 
 - Added Albert Park Canvas 2D racing and five camera settings using shared track data.
