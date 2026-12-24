@@ -7,7 +7,7 @@ export function settings(onChange, sound) {
   let saved;
   try { saved = JSON.parse(localStorage.getItem('gt3-6')); } catch { /* storage can be blocked */ }
   const mix = { ...defaults };
-  const value = { mix, fpsLimit: [0,30,60].includes(saved?.fpsLimit) ? saved.fpsLimit : 0, quality: Object.hasOwn(presets, saved?.quality) ? saved.quality : 'auto',
+  const value = { mix, quality: Object.hasOwn(presets, saved?.quality) ? saved.quality : 'auto',
     light: Object.hasOwn(lighting, saved?.light) ? saved.light : 'day',
     weather: saved?.weather === "wet" ? "wet" : "dry",
     compound: ["auto","slick","wet"].includes(saved?.compound) ? saved.compound : "auto",
@@ -33,11 +33,6 @@ export function settings(onChange, sound) {
   el('light').onchange = e => {
     value.light = e.target.value;
     update(true);
-  };
-  el('fpsLimit').value = String(value.fpsLimit);
-  el('fpsLimit').onchange = e => {
-    value.fpsLimit = Number(e.target.value);
-    update(false);
   };
   el('quality').value = value.quality;
   el('quality').onchange = e => {

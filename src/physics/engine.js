@@ -43,7 +43,7 @@ function bodyVelocity(s) {
 }
 // Planar rigid chassis with individual wheel slip, wheel spin and yaw moment.
 // Spring and damper reactions set each tyre's friction budget every substep.
-export function createPhysics(car = CAR, stintOptions = null) {
+export function createPhysics(car = CAR, stintOptions = null, { raceHandling = false } = {}) {
   const layout = car === CAR ? WHEEL_LAYOUT : wheelLayout(car);
   const chassis = car.suspension ?? SUSPENSION;
   function staticAxleShare(wheel) {
@@ -62,7 +62,9 @@ export function createPhysics(car = CAR, stintOptions = null) {
       setup, stint, mass: stint?.mass ?? car.mass, road: null, powertrain: stint?.empty ? {...createPowertrain(car), omega:0} : createPowertrain(car), aids: createAssists(), suspension: createSuspension(),
       wheels: layout.map(w => ({ ...w, ...createCorner(w.front, preload(w, stint?.mass), chassis),
         // Balance the front/rear linear yaw moments for equal small slip angles.
-        corneringStiffness: (car.corneringStiffness ?? TYRE.corneringStiffness) * 2 * staticAxleShare(w),
+        // Race-only simcade tuning builds lateral force sooner, retaining the same friction limit.
+        corneringStiffness: (car.corneringStiffness ?? TYRE.corneringStiffness) * 2 * staticAxleShare(w) *
+          (raceHandling ? (w.front ? 1.18 : 1.22) : 1),
         roadGrip: 1, roadRolling: 1, surfaceKind: 'road', omega: 0, angle: 0, steerAngle: 0, slipRatio: 0, slipAngle: 0, fx: 0, fy: 0,
         gripLimit: car.grip * surfaceFactor(setup.surface, w) * preload(w, stint?.mass), utilization: 0, longitudinalSpeed: 0,
         absIntegral: 0, absCut: 0, brakeTorqueCommand: 0,

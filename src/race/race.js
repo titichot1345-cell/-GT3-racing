@@ -3,6 +3,7 @@ import { createPhysics, CAR, STEP } from '../physics/engine.js';
 import { vehicleFor } from '../physics/vehicles.js';
 import { angle, clamp } from './course.js';
 import { roadContact } from './road-contact.js';
+import { driveRival, separateRivals, difficultyLevel } from './ai.js';
 import { lapCount, newTiming, recordCrossings, orderedCars, trackGap } from './timing.js';
 
 function assistedInput(course, player, state, input, cars) {
@@ -33,17 +34,19 @@ function assistedInput(course, player, state, input, cars) {
     brake: Math.max(input.brake, clamp(.24 * excess, 0, .92)) };
 }
 
-export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions = null) {
+export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions = null, raceOptions = {}) {
   const totalLaps = lapCount(laps);
+  const difficulty=difficultyLevel(raceOptions.difficulty);
+  const order=Array.isArray(raceOptions.gridOrder)&&raceOptions.gridOrder.length===count&&new Set(raceOptions.gridOrder).size===count&&raceOptions.gridOrder.every(n=>Number.isInteger(n)&&n>=0&&n<count)?raceOptions.gridOrder:null;
   const specs = Array.from({ length: count }, (_, i) => vehicleFor(fleet[i]?.title));
-  const physics = createPhysics(specs[0], stintOptions && {...stintOptions, distance: course.length * totalLaps}), state = physics.state;
+  const physics = createPhysics(specs[0], stintOptions && {...stintOptions, distance: course.length * totalLaps}, { raceHandling: true }), state = physics.state;
   const cars = Array.from({ length: count }, (_, i) => ({
     spec: specs[i], speedAt: specs[i] === CAR ? course.speedAt : course.speedPlan(specs[i]),
-    distance: -6 - (count - i - 1) * 8, offset: i % 2 ? 1.5 : -1.5, lane: 0,
+    distance: -6 - (order ? order.indexOf(i) : count-i-1) * 8, offset: (order ? order.indexOf(i) : i) % 2 ? 1.5 : -1.5, lane: 0,
     speed: 0, finish: null, spin: 0, timing: newTiming()
   }));
   const player = cars[0], rivals = cars.slice(1);
-  const session = { time: 0, position: count, totalLaps, contacts: 0, flash: 0, assist: true };
+  const session = { time: 0, position: order?order.indexOf(0)+1:count, difficulty, totalLaps, contacts: 0, flash: 0, assist: true };
   const command={throttle:0,brake:0,steer:0};
   function place() {
     Object.assign(command,{throttle:0,brake:0,steer:0});
@@ -136,60 +139,46 @@ export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions
       }
     }
   }
+  const previous = new Float64Array(count);
   function tick(input) {
     if (player.finish !== null) return;
-    const previous = cars.map(car => car.distance);
+    for (let i=0;i<count;i++) previous[i]=cars[i].distance;
     session.time += STEP;
     session.flash = Math.max(0, session.flash - STEP);
+    const weatherGrip = state.stint?.weather === "wet" ? COMPOUNDS.wet.wet : 1;
     for (let i = 1; i < count; i++) {
-      const car = cars[i];
-      let ahead, aheadGap = 21;
-      for (const other of cars) {
-        if (other === car) continue;
-        const separation = trackGap(other.distance, car.distance, course.length);
-        if (separation > 0 && separation < aheadGap &&
-            Math.abs(other.offset - car.offset) < 2.2) {
-          ahead = other;
-          aheadGap = separation;
-        }
-      }
-      if (ahead) car.lane = ahead.offset >= 0 ? -1.8 : 1.8;
-      else if (Math.abs(trackGap(car.distance, player.distance, course.length)) > 24) car.lane = Math.sin(car.distance / 92 + i) * 1.45;
-      const gap = trackGap(car.distance, player.distance, course.length);
-      if (Math.abs(gap) < 10 && Math.abs(car.offset - player.offset) > 2.06) {
-        const sign = Math.sign(car.offset - player.offset);
-        if (sign * (car.lane - player.offset) < 2.4) {
-          const edge = course.at(car.distance).width - 1.15;
-          car.lane = clamp(player.offset + sign * 2.4, -edge, edge);
-        }
-      }
-      car.offset += clamp(car.lane - car.offset, -STEP * 2.6, STEP * 2.6);
-      for (const other of rivals) {
-        if (other === car || Math.abs(trackGap(other.distance, car.distance, course.length)) >= 4.8) continue;
-        if (Math.abs(other.offset - car.offset) < 2.1) {
-          car.offset = other.offset + (car.offset >= other.offset ? 2.1 : -2.1);
-        }
-      }
-      const spec = car.spec;
-      const weatherGrip = state.stint?.weather === "wet" ? COMPOUNDS.wet.wet : 1;
-      const target = car.speedAt(car.distance + 6) * (.78 + .045 * i) * Math.sqrt(weatherGrip);
-      // Rivals follow a speed plan with a traction and power ceiling.
-      // They do not run three extra wheel solvers on the mobile main thread.
-      const pressure = .5 * spec.airDensity * car.speed ** 2;
-      const grip = weatherGrip * spec.grip * (spec.gravity + pressure * spec.liftArea / spec.mass);
-      const accel = spec.powerKW ? .78 * Math.min(grip * spec.rearLoadFraction,
-        (1000 * spec.powerKW * spec.efficiency / Math.max(1, car.speed) -
-        pressure * spec.dragArea) / spec.mass) : 5.3 - car.speed * .055;
-      car.speed += clamp(target - car.speed, -(spec.powerKW ? .85 * grip : 12) * STEP, accel * STEP);
-      if (ahead && aheadGap < 5.6) car.speed = Math.min(car.speed, ahead.speed);
-      car.distance += car.speed * STEP;
-      car.spin += car.speed * STEP / spec.wheelRadius;
+      driveRival(course, cars[i], cars, i, weatherGrip, STEP, difficulty);
     }
+    separateRivals(course, rivals);
     updatePlayer(input);
+    // Contact resolution changes the velocity after the tyre solver.
+    player.speed = state.speed = Math.hypot(state.vx, state.vz);
+    const sn=Math.sin(state.heading), cs=Math.cos(state.heading);
+    state.longitudinalSpeed=sn*state.vx-cs*state.vz;
+    state.lateralSpeed=cs*state.vx+sn*state.vz;
     for (let i = 0; i < cars.length; i++) {
-      recordCrossings(cars[i], previous[i], session.time, course.length, totalLaps);
+      recordCrossings(cars[i], previous[i], session.time, course.length, totalLaps, STEP);
     }
+    if (player.finish !== null) session.time = player.finish;
     session.position = orderedCars(cars).indexOf(player) + 1;
   }
-  return { physics, session, player, cars, tick, recover: place, standings: () => orderedCars(cars) };
+  function completeRivals() {
+    // Championship classification continues remaining AI after the player's
+    // finish without altering the already recorded player clock or position.
+    if(player.finish===null)return;
+    let time=session.time;
+    const weatherGrip=state.stint?.weather==='wet'?COMPOUNDS.wet.wet:1;
+    for(let step=0;step<600/STEP&&rivals.some(c=>c.finish===null);step++){
+      time+=STEP;
+      const active=rivals.filter(c=>c.finish===null);
+      for(const car of active){
+        const from=car.distance;
+        driveRival(course,car,active,cars.indexOf(car),weatherGrip,STEP,difficulty);
+        recordCrossings(car,from,time,course.length,totalLaps,STEP);
+      }
+      separateRivals(course,active);
+    }
+    session.position=orderedCars(cars).indexOf(player)+1;
+  }
+  return { physics, session, player, cars, tick, recover: place, completeRivals, standings: () => orderedCars(cars) };
 }

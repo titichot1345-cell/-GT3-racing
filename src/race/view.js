@@ -64,12 +64,13 @@ export function createView(canvas, pack) {
   let lightName, cameraIndex=0, cameraReady=false, lastDraw=0;
   const cameraEye=new THREE.Vector3(), cameraLook=new THREE.Vector3();
   addStripe(scene, pack.course);
-  for (const model of pack.fleet) {
+  for (const model of (pack.renderFleet ?? pack.fleet)) {
     const { car,body,wheelVisuals } = model;
     model.bodyHome=body.position.clone();
     for(const w of Object.values(wheelVisuals))w.home=w.pivot.position.clone();
-    model.levels = carLevels(car);
-    scene.add(car, ...model.levels);
+    model.levels = [];
+    car.visible=false;
+    scene.add(car);
     if (car.userData.kind === 'vehicle') {
       const pad = contactPad(model);
       model.pad = pad;
@@ -111,8 +112,10 @@ export function createView(canvas, pack) {
     const state = race.physics.state;
     const leader = race.player;
     // Also hide leftover meshes if a solo run follows a full starting grid.
-    for (let i = race.cars.length; i < models.length; i++) {
-      const { car, levels, pad } = models[i];
+    for (const model of (pack.renderFleet ?? pack.fleet)) {
+      const index = models.indexOf(model);
+      if (index >= 0 && index < race.cars.length) continue;
+      const { car, levels, pad } = model;
       car.visible = false;
       for (const mesh of levels) mesh.visible = false;
       if (pad) pad.visible = false;
@@ -123,6 +126,14 @@ export function createView(canvas, pack) {
       const visible = !i || (!garage && distance < 245);
       const d = distance / (scale < .75 ? .67 : quality.lod);
       const tier = d < (scale < .75 ? 7 : 12) ? -1 : d < 30 ? 0 : d < 80 ? 1 : d < 150 ? 2 : 3;
+      // The expanded garage roster is not the active race grid. Generate
+      // detail meshes only when a member first becomes visible in a race.
+      if (visible && !levels.length) {
+        car.visible=true;
+        const source=models[i].lodSource;
+        levels.push(...(source?.levels?.length?source.levels.map(mesh=>mesh.clone()):carLevels(car)));
+        levels.forEach(level=>{level.visible=false;scene.add(level);});
+      }
       car.visible = visible && tier < 0;
       levels.forEach((mesh, k) => { mesh.visible = visible && tier === k; });
       if (pad) pad.visible = visible && d < 92;
@@ -202,12 +213,20 @@ export function createView(canvas, pack) {
   }
   function dispose() {
     removeEventListener('resize', resize);
+    // Grid copies share geometry, materials, textures and imported LODs.
+    // Dispose each GPU resource once when leaving this scene.
+    const resources = new Set();
     scene.traverse(o => {
       if (o.isInstancedMesh) o.dispose();
-      o.geometry?.dispose();
-      o.material?.map?.dispose();
-      o.material?.dispose();
+      if (o.geometry) resources.add(o.geometry);
+      for (const material of (Array.isArray(o.material) ? o.material : [o.material])) {
+        if (!material) continue;
+        if (material.map) resources.add(material.map);
+        resources.add(material);
+      }
     });
+    for (const resource of resources) resource.dispose();
+
     lights.dispose();
     scene.background.dispose();
     targetBuffer?.dispose();

@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>GT3 Racing • Phase 12</title>
+  <title>GT3 Racing • Race Setup</title>
   <link rel="stylesheet" href="race.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
 </head>
 <body>
+  <canvas id="plan" hidden aria-label="สนามแข่งการ์ตูนมุมสูง 2D"></canvas>
   <canvas id="world" aria-label="สนามแข่งสามมิติ"></canvas>
   <div id="loading" role="status">กำลังโหลดสนามและรถ…</div>
   <main id="garage" hidden>
@@ -16,19 +17,38 @@
       <div class="actions">
         <button id="listen" aria-pressed="false"><i class="wave" aria-hidden="true"></i><span>ลองเสียง</span></button>
         <button id="options">ตั้งค่า</button>
-        <label class="tile" id="import">เปิดชุด GLB<input id="files" type="file" accept=".glb" multiple></label>
       </div>
     </header>
+    <div id="preRace">
     <div id="venue">
+      <div class="sessionTag">SPRINT RACE</div>
       <h1 id="name"></h1><div id="details"></div>
+      <div class="raceFields">
       <div id="trackSetup"><label for="trackChoice">สนาม</label>
-        <select id="trackChoice"><option value="albert">Albert Park · 5.278 กม.</option><option value="imported" hidden>Spa / สนามนำเข้า</option><option value="club">Club Circuit</option></select>
+        <select id="trackChoice"><option value="albert">Albert Park 2D · 5.278 กม.</option><option value="monza">Monza 2D · 5.793 กม.</option><option value="silverstone">Silverstone 2D · 5.891 กม.</option><option value="imported" hidden>Spa / สนามนำเข้า</option><option value="club">Club Circuit</option></select>
       </div>
       <div id="raceSetup"><label for="laps">จำนวนรอบ</label>
         <select id="laps"><option value="1">1 รอบ</option><option value="3">3 รอบ</option><option value="5">5 รอบ</option></select>
       </div>
+      <div id="gridSetup"><label for="classGrid">คู่แข่ง</label>
+        <select id="classGrid"><option value="class">คลาสเดียวกัน</option><option value="mixed">รวมคลาส</option></select>
+      </div>
+      <div id="eventSetup"><label for="eventMode">รูปแบบ</label>
+        <select id="eventMode"><option value="sprint">Quick Race</option><option value="qualifying">Qualifying</option><option value="championship">Championship</option></select>
+      </div>
+      <div id="difficultySetup"><label for="difficulty">ความยาก AI</label>
+        <select id="difficulty"><option value="rookie">Rookie</option><option value="normal" selected>Normal</option><option value="pro">Pro</option></select>
+      </div>
+      </div>
       <button id="stintSetup" aria-label="ตั้งค่ายาง น้ำมัน และสภาพสนาม"></button>
       <div id="listening" hidden></div>
+    </div>
+    <div class="routeCard">
+      <svg id="routeDiagram" role="img" aria-label="ผังสนามและจุดออกตัว" xmlns="http://www.w3.org/2000/svg">
+        <path id="routeBase"/><path id="routeLine"/><circle id="routeOrigin"/>
+      </svg>
+      <span>START / FINISH</span>
+    </div>
     </div>
     <div id="dock">
       <div class="picker">
@@ -37,7 +57,10 @@
           <button id="specs" aria-label="ดูสเปกรถ" aria-haspopup="dialog"></button></div>
         <button id="next" aria-label="รถคันถัดไป">›</button>
       </div>
-      <button id="start" class="go">เริ่มแข่ง <span class="arrow"></span></button>
+      <div class="launchActions">
+        <button id="quickSolo" type="button">ฝึกขับเดี่ยว</button>
+        <button id="start" class="go">เริ่มแข่ง <span class="arrow"></span></button>
+      </div>
     </div>
     <p id="hint">กดคันเร่งค้างเพื่อขับตามโค้ง ใช้ซ้าย–ขวาเปลี่ยนไลน์แซง</p>
   </main>
@@ -88,6 +111,8 @@
         <table aria-label="อันดับเมื่อจบการแข่งขัน"><thead><tr><th>อันดับ / รถ</th><th>รอบ</th><th>เวลารวม</th></tr></thead><tbody id="classification"></tbody></table>
         <table class="lapHistory" aria-label="เวลาต่อรอบ"><thead><tr><th>รอบ</th><th>S1</th><th>S2</th><th>S3</th><th>เวลา</th></tr></thead><tbody id="lapHistory"></tbody></table>
       </div>
+      <div id="champScores" hidden><table aria-label="อันดับแชมเปียนชิพ"><thead><tr><th>อันดับ / รถ</th><th>คะแนน</th><th>ชนะ</th></tr></thead><tbody id="championshipScores"></tbody></table></div>
+      <button class="go" id="nextSession" hidden>ถัดไป</button>
       <button class="go" id="resume">ขับต่อ</button>
       <button id="retry">เริ่มใหม่</button>
       <button id="exit">เลือกรถ</button>
@@ -147,16 +172,17 @@
           <option value="day">กลางวัน</option><option value="sunset">แสงเย็น</option>
           <option value="overcast">เมฆครึ้ม</option>
         </select></div>
-      <div class="bar"><label for="fpsLimit">จำกัด FPS</label><select id="fpsLimit"><option value="0">ไม่จำกัด</option><option value="30">30 FPS</option><option value="60">60 FPS</option></select></div>
       <div class="bar"><label for="quality">กราฟิก</label>
         <select id="quality">
           <option value="auto">อัตโนมัติ</option><option value="low">ต่ำ • 60%</option>
           <option value="medium">กลาง • 80%</option><option value="high">สูง • 100%</option>
         </select></div>
+        <label class="tile" id="import">เปิดชุด GLB<input id="files" type="file" accept=".glb" multiple></label>
+      <button id="exportStats" type="button" hidden>บันทึกข้อมูลการขับ JSON</button>
       <div class="bar"><label for="stats">แสดง FPS และภาระการเรนเดอร์</label><input type="checkbox" id="stats"></div>
       <details><summary>ชุดเสียงบันทึกจริง (.gt3audio)</summary>
-        <p>โหลดชุดเสียง Flat-6 สำหรับ Porsche หรือ F1 V6 สำหรับ Formula (รถทดลอง 04) ทั้งสองชุดใช้ร่วมกันได้ กด “ลองเสียง” เพื่อฟังช่วงเร่งและลดเกียร์ F1 ใช้ช่วงเสียงจากรอบวิ่งจริง ไม่มีคลิปพิตหรือรอบเดินเบาแยก</p>
-        <input id="onboard" type="file" accept=".gt3audio">
+        <p>โหลดชุดเสียง Flat-6 สำหรับ Porsche หรือ F1 V6 สำหรับ Formula (รถทดลอง 04) เลือกโหลดทั้งสองไฟล์พร้อมกันได้ กด “ลองเสียง” เพื่อฟังช่วงเร่งและลดเกียร์ F1 ใช้ช่วงเสียงจากรอบวิ่งจริง ไม่มีคลิปพิตหรือรอบเดินเบาแยก</p>
+        <input id="onboard" type="file" accept=".gt3audio" multiple>
         <p id="bankStatus" role="status"></p>
       </details>
       <details><summary>นำเข้าเสียงเครื่องยนต์จริง (.wav)</summary>
