@@ -1,5 +1,7 @@
 # Unreleased • V2 core
 
+- Restore Phase 12 perspective 3D road, car and barrier rendering, while replacing built-in off-track scenery with illustrated 2D billboards. Keep all V2 race features and explicit opt-in 2D compatibility mode.
+
 - Make index.html enter the Albert Park 2D garage; use Canvas 2D for every circuit, including projected Club and imported surfaces. Keep the original test lab separately at lab.html.
 
 - Prepare a complete static Pages build, including the no-Jekyll marker, local Three.js runtime and mapped-circuit license.

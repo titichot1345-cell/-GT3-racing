@@ -15,8 +15,13 @@ try {
   page.on('pageerror',e=>errors.push(e.message));
   page.on('requestfailed',r=>errors.push(r.url()+': '+r.failure()?.errorText));
   await page.goto(url+'/index.html?test=2d');
+  await page.locator('#compatibility').waitFor({state:'visible',timeout:60000});
+  assert.match(await page.locator('#loadingText').innerText(),/WebGL 2/);
+  assert.ok(await page.locator('#garage').isHidden());
+  assert.ok(await page.locator('#plan').isHidden());
+  await page.locator('#compatibility').tap();
   await page.locator('#garage').waitFor({state:'visible',timeout:60000});
-  assert.match(page.url(),/race.html\?test=2d/);
+  assert.match(page.url(),/render=2d/);
   assert.equal(await page.locator('#trackChoice').inputValue(),'albert');
   assert.equal(await page.evaluate(()=>document.createElement('canvas').getContext('webgl2')===null),true);
   for(const id of ['albert','club','monza','silverstone']){

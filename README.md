@@ -12,21 +12,24 @@ merge the publishing branch or experimental branches back into game source.
 Check the Pages workflow and open both the published `index.html` and
 `race.html` after publishing.
 
-## V2 — 2D-only race entry
+## V2 — Hybrid 3D race / 2D scenery
 
-Open `index.html` to enter the racing garage directly, with Albert Park
-selected. All built-in circuits and imported track contact geometry are
-rendered in the top-down Canvas 2D renderer. Imported track visuals use
-the recognised road, kerb, gravel and barrier meshes projected to the
-ground plane; textures and decorative 3D scenery are not displayed.
-The separate original WebGL powertrain test remains at `lab.html`;
-it is not the game entry point. No change to race physics or AI.
+Open `index.html` to enter the Albert Park garage directly. The four built-in
+circuits retain metric 3D road, kerb and barrier meshes, 3D vehicles and
+original Phase 12 perspective driving cameras. Trees, pit buildings, stands
+and skyline are original illustrated 2D cutouts anchored in world space.
+Race physics, AI and all V2 events are unchanged. WebGL 2 is required for
+the default game; a clearly labelled, manually selected Canvas 2D
+compatibility mode is offered if unavailable (or via `?render=2d`).
+Imported GLB tracks retain their original geometry and recognized tree cards;
+arbitrary imported scenery has not been validated as all 2D.
+The powertrain lab remains separate at `lab.html`.
 
 ## V2 — Racing expansion
 
 The garage offers twelve original procedural car designs (nine GT3, three
 Formula) and four built-in circuits (Albert Park, Club, Monza, Silverstone).
-The added real-circuit options are top-down 2D cartoon environments derived
+The added real-circuit options are hybrid 3D circuits with 2D cartoon surroundings derived
 from MIT-licensed map coordinates. Cars use bespoke illustrative profiles,
 not licensed manufacturer meshes or calibrated OEM data. Grids still cap
 at four entries to limit main-thread and audio costs.
@@ -142,6 +145,6 @@ This prototype uses nominal values and a vertical force balance with pitch and r
 
 ## V2 development build
 
-After building and serving locally, open index.html → Albert Park 2D.
+After building and serving locally, open index.html → Albert Park hybrid 3D.
 Use the FPS toggle in settings for local JSON telemetry. See the
 [core report and controls](docs/CORE-V2.md) for scope and limitations.
