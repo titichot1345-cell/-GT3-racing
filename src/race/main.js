@@ -1,3 +1,4 @@
+import { installEmbedded, importBanks } from '../audio/import-banks.js';
 import { showSpecs } from './specs.js';
 import { COMPOUNDS } from '../physics/stint.js';
 import { STEP } from '../physics/engine.js';
@@ -27,14 +28,8 @@ let mode = 'loading', countdown = 0, last = 0, accumulator = 0;
 
 const sound = createSound(text => { el('audioStatus').textContent = text; });
 const hasRecording = () => sound.hasBank(profile(models[0].title));
-if (window.GT3_ONBOARD) {
-  sound.install(window.GT3_ONBOARD);
-  delete window.GT3_ONBOARD;
-}
-if (window.GT3_FORMULA) {
-  sound.install(window.GT3_FORMULA);
-  delete window.GT3_FORMULA;
-}
+const bankCounts = new Map();
+const initialBankStatus = installEmbedded(window, sound, bankCounts);
 const monitor = createMonitor(matchMedia('(pointer: coarse)').matches);
 const options = settings(changed => {
   race?.physics.configure({abs:options.abs,tc:options.tc});
@@ -103,6 +98,7 @@ el('listen').onclick = () => {
   const label = { v8: 'V8', flat6: 'FLAT 6', hybrid: 'V6 TURBO' }[profile(models[0].title)];
   el('listen').setAttribute('aria-pressed', 'true');
   el('listen').querySelector('span').textContent = 'หยุดเสียง';
+  el('listening').textContent = label;
   el('listening').hidden = false;
   sound.update(recorded ? makePreview(0, options.mix) : soundFrame(demo, pack, models, options.mix));
   sound.start(true);
@@ -113,7 +109,7 @@ el('listen').onclick = () => {
       if (t >= duration) return stopPreview();
       const frame = makePreview(t, options.mix);
       const { sourceRPM, pit, gear, load } = frame.voices[0];
-      el('listening').textContent = (pit ? 'พิต' : 'G' + gear + (load ? ' • เร่ง' : ' • ผ่อน')) +
+      el('listening').textContent = (pit ? 'พิต' : 'G' + gear + (load >= 0.5 ? ' • เร่ง' : ' • ผ่อน')) +
         '   /   ' + sourceRPM + ' RPM';
       sound.update(frame);
       return;
@@ -160,6 +156,10 @@ function minimap(course) {
   };
 }
 
+function updateRecordingIndicator() {
+  const count = 'CAR  0' + (selected + 1) + ' / 0' + models.length;
+  el('counter').textContent = hasRecording() ? count + '   •   ONBOARD' : count;
+}
 function selectCar(change, single = false) {
   stopPreview();
   dirty = true;
@@ -169,8 +169,7 @@ function selectCar(change, single = false) {
   race.session.assist = assist;
   setupLabel();
   race.physics.configure({abs:options.abs,tc:options.tc});
-  const count = 'CAR  0' + (selected + 1) + ' / 0' + models.length;
-  el('counter').textContent = hasRecording() ? count + '   •   ONBOARD' : count;
+  updateRecordingIndicator();
   el('model').textContent = titles[models[0].title] ?? models[0].title;
   el('assist').setAttribute('aria-pressed', String(assist));
   const car = race.physics.car;
@@ -348,23 +347,22 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+el('bankStatus').textContent = initialBankStatus;
 el('onboard').onchange = async e => {
-  const file = e.target.files[0];
-  if (!file) return;
+  const picker = e.target;
+  const files = [...picker.files];
+  if (!files.length) return;
   stopPreview();
+  picker.disabled = true;
   try {
-    if (file.size > 12500000) throw new Error('ชุดเสียงมีขนาดใหญ่เกินไป');
-    const raw = JSON.parse(await file.text());
-    const count = sound.install(raw);
-    el('bankStatus').textContent = (raw.profile === 'hybrid' ? 'F1 V6' : 'Flat-6') + ' • ' + count + ' คลิป';
-    if (mode === 'garage') selectCar(0);
-  } catch {
-    el('bankStatus').textContent = 'เปิดชุดเสียงไม่สำเร็จ ตรวจไฟล์ .gt3audio';
+    const result = await importBanks(files, sound, bankCounts);
+    el('bankStatus').textContent = result.message;
+    if (result.installed && mode === 'garage') updateRecordingIndicator();
+  } finally {
+    picker.value = '';
+    picker.disabled = false;
   }
-  e.target.value = '';
 };
-const bankLabels = ['flat6','hybrid'].filter(name=>sound.hasBank(name)).map(name=>name==='hybrid'?'F1 V6':'Flat-6');
-if (bankLabels.length) el('bankStatus').textContent = bankLabels.join(' / ') + ' • ใช้เสียงบันทึกจริง';
 el('files').onchange = async e => {
   const files = [...e.target.files];
   if (files.length) await load(files,'imported');
