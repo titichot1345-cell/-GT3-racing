@@ -6,7 +6,7 @@ import { COMPOUNDS } from '../physics/stint.js';
 import { STEP } from '../physics/engine.js';
 import { createRace } from './race.js';
 import { lapCount } from './timing.js';
-import { localPack, practicePack } from './assets.js';
+import { localPack, practicePack, cloneRaceModel } from './assets.js';
 import { createView, cameraModes } from './view.js';
 import { soundFrame, profile } from '../audio/telemetry.js';
 import { onboardPreview, previewLength, formulaPreview, formulaPreviewLength } from '../audio/onboard.js';
@@ -14,6 +14,7 @@ import { createSound } from '../audio/output.js';
 import { createMonitor } from './performance.js';
 import { settings } from './settings.js';
 import { controls } from './controls.js';
+import { prepareGrid, gridMode, raceClass } from './grid.js';
 
 const el = id => document.getElementById(id);
 const input = controls();
@@ -52,7 +53,14 @@ function lockSetup(locked) {
   el('stintOptions').disabled = locked;
   el('stintHelp').textContent = locked ? 'กลับไปเลือกรถเพื่อเปลี่ยนการตั้งค่าก่อนเริ่มแข่ง' : 'เลือกก่อนเริ่มแข่ง • ไม่บังคับเข้าพิต';
 }
-let preview, solo = false, chosenLaps = 1;
+let preview, solo = false, chosenLaps = 1, chosenGrid = 'class';
+try { chosenGrid = gridMode(localStorage.getItem('gt3-grid')); } catch { /* optional */ }
+el('classGrid').value = chosenGrid;
+el('classGrid').onchange = () => {
+  chosenGrid = gridMode(el('classGrid').value);
+  try { localStorage.setItem('gt3-grid', chosenGrid); } catch { /* optional */ }
+  if (pack && mode === 'garage') selectCar(0);
+};
 try { chosenLaps = lapCount(Number(localStorage.getItem('gt3-laps'))); } catch { /* optional */ }
 el('laps').value = chosenLaps;
 el('laps').onchange = () => {
@@ -72,7 +80,7 @@ function resultTables() {
   }
   race.standings().forEach((driver, place) => {
     const model = models[race.cars.indexOf(driver)];
-    const label = titles[model.title] ?? model.title;
+    const label = (titles[model.title] ?? model.title) + ' #' + (race.cars.indexOf(driver)+1);
     row(rows, [(place + 1) + '. ' + label + (driver === race.player ? ' (คุณ)' : ''),
       driver.timing.laps.length + '/' + race.session.totalLaps,
       driver.finish === null ? 'ยังแข่งอยู่' : fmt(driver.finish)], driver === race.player);
@@ -174,14 +182,16 @@ function minimap(course) {
 }
 
 function updateRecordingIndicator() {
-  const count = 'CAR  0' + (selected + 1) + ' / 0' + models.length;
+  const count = 'CAR  0' + (selected + 1) + ' / 0' + pack.fleet.length;
   el('counter').textContent = hasRecording() ? count + '   •   ONBOARD' : count;
 }
 function selectCar(change, single = false) {
   stopPreview();
   dirty = true;
   selected = (selected + change + pack.fleet.length) % pack.fleet.length;
-  models = pack.fleet.slice(selected).concat(pack.fleet.slice(0, selected));
+  models = pack.grid.lineup(selected, chosenGrid);
+  el('classGrid').querySelector('[value=class]').textContent = raceClass(models[0].title) + ' · คลาสเดียวกัน';
+  el('classGrid').querySelector('[value=mixed]').textContent = 'รวมคลาส · ' + pack.fleet.length + ' คัน';
   race = createRace(pack.course, single ? 1 : models.length, models, single ? 1 : chosenLaps);
   race.session.assist = assist;
   setupLabel();
@@ -215,6 +225,8 @@ async function load(files, circuit = files ? 'imported' : 'club') {
     const next = files ? await localPack(files,circuit) : practicePack(circuit);
     view?.dispose();
     pack = next;
+    pack.grid = prepareGrid(pack.fleet, cloneRaceModel);
+    pack.renderFleet = pack.grid.renderFleet;
     sourceFiles=files;
     currentCircuit=circuit;
     el('trackChoice').querySelector('[value="imported"]').hidden=!files;
@@ -263,7 +275,8 @@ function start(single) {
   race.session.assist = assist;
   race.physics.configure({abs:options.abs,tc:options.tc});
   lockSetup(true);
-  el('sessionType').textContent = single ? 'GT3 / SOLO' : 'GT3 / ' + race.session.totalLaps + ' LAP';
+  const category = chosenGrid === 'mixed' && !single ? 'MIXED' : raceClass(models[0].title).toUpperCase();
+  el('sessionType').textContent = category + (single ? ' / SOLO' : ' / ' + race.session.totalLaps + ' LAP');
   el('garage').hidden = el('overlay').hidden = true;
   el('hud').hidden = false;
   countdown = 3;

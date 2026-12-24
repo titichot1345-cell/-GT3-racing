@@ -130,7 +130,7 @@ export function createLighting(scene, renderer, pack) {
     const m = o.material;
     if (m?.isMeshBasicMaterial && !surfaces.has(m)) surfaces.set(m, m.color.clone());
   });
-  for (const { car } of pack.fleet) car.traverse(o => {
+  for (const { car } of (pack.renderFleet ?? pack.fleet)) car.traverse(o => {
     if (!o.isMesh || o.material.transparent) return;
     finishMaterial(o.material);
     o.castShadow = true;

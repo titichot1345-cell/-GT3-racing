@@ -1,6 +1,15 @@
 # GT3 Racing
 A new, original web-native GT3-inspired racing simulator. Three.js r180 / WebGL 2 handles rendering; JavaScript implements the simulation independently. No legacy game code or proprietary game engine.
 
+## V2 — Class-matched racing grids
+
+Choose **คู่แข่ง** (opponents) in the garage. The default class-matched grid
+uses four entries from the selected GT3 or Formula class, filling missing
+opponents with separate copies of available cars. **รวมคลาส** restores the
+original mixed grid. The garage still has its original four selectable
+built-in cars; class matching does not unlock additional vehicle designs.
+Solo practice and imported vehicle packs remain supported.
+
 ## Phase 12 — Real Formula engine recording
 
 A local eight-speed V6 audio pack uses actual onboard PCM clips for acceleration,
