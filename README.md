@@ -1,6 +1,13 @@
 # GT3 Racing
 A new, original web-native GT3-inspired racing simulator. Three.js r180 / WebGL 2 handles rendering; JavaScript implements the simulation independently. No legacy game code or proprietary game engine.
 
+## Phase 12 — Real Formula engine recording
+
+A local eight-speed V6 audio pack uses actual onboard PCM clips for acceleration,
+lift and shift events, independently of the six-speed Porsche bank. The garage
+preview and live Formula telemetry drive the same recording sampler. See
+[recording formats and assumptions](docs/AUDIO.md).
+
 ## Phase 11 — Tyre and fuel management
 
 Prepare wet or dry tyres and fuel in the garage. Individual temperatures, wear, road grip and fuel mass affect the live race; the HUD shows all four tyres and remaining litres. Recovery keeps the same stint; retry starts a fresh stint. Pit stops remain optional scenery. See [model assumptions](docs/STINT.md).

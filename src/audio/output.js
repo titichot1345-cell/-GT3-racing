@@ -8,13 +8,14 @@ class Engine extends AudioWorkletProcessor {
   constructor() {
     super();
     this.mixer = create(sampleRate);
+    this.packs = new Map();
     this.port.onmessage = ({ data }) => {
       if (data.reset) {
         this.mixer = create(sampleRate);
-        if (this.pack) this.mixer.setOnboard(this.pack, recorded);
+        for (const pack of this.packs.values()) this.mixer.setOnboard(pack, recorded);
       } else if (data.onboard) {
-        this.pack = data.onboard;
-        this.mixer.setOnboard(this.pack, recorded);
+        this.packs.set(data.onboard.profile, data.onboard);
+        this.mixer.setOnboard(data.onboard, recorded);
       } else if (data.samples) this.mixer.setSamples(data.samples);
       else this.mixer.set(data);
     };
@@ -40,7 +41,8 @@ async function createOutput(ctx, bus) {
       // Some local-file browsers disallow module URLs. Queue short PCM buffers below.
     } finally { if (!local) URL.revokeObjectURL(url); }
   }
-  let mixer = createMixer(ctx.sampleRate), end = 0, timer, pack;
+  let mixer = createMixer(ctx.sampleRate), end = 0, timer;
+  const packs = new Map();
   function pump() {
     const now = ctx.currentTime;
     end = Math.max(end, now + .005);
@@ -59,10 +61,10 @@ async function createOutput(ctx, bus) {
     send(data) {
       if (data.reset) {
         mixer = createMixer(ctx.sampleRate);
-        if (pack) mixer.setOnboard(pack, recordedVoice);
+        for (const pack of packs.values()) mixer.setOnboard(pack, recordedVoice);
       } else if (data.onboard) {
-        pack = data.onboard;
-        mixer.setOnboard(pack, recordedVoice);
+        packs.set(data.onboard.profile, data.onboard);
+        mixer.setOnboard(data.onboard, recordedVoice);
       } else if (data.samples) mixer.setSamples(data.samples);
       else mixer.set(data);
     },
@@ -74,9 +76,10 @@ async function createOutput(ctx, bus) {
 export function createSound(report) {
   let ctx, bus, output, ready, active = false, timer, frame;
   const samples = new Map();
-  let onboard;
+  const packs = new Map();
   function install(raw) {
-    onboard = decodeOnboard(raw);
+    const onboard = decodeOnboard(raw);
+    packs.set(onboard.profile,onboard);
     if (output) output.send({ onboard });
     return raw.clips.length;
   }
@@ -88,7 +91,7 @@ export function createSound(report) {
       bus.connect(ctx.destination);
       ready = createOutput(ctx, bus).then(o => {
         output = o;
-        if (onboard) output.send({ onboard });
+        for (const onboard of packs.values()) output.send({ onboard });
         report(o.kind);
       });
     }
@@ -156,5 +159,5 @@ export function createSound(report) {
     if (!active) stop();
     return samples.size;
   }
-  return { start, stop, update, importSamples, install, hasBank: () => Boolean(onboard) };
+  return { start, stop, update, importSamples, install, hasBank: (profile = 'flat6') => packs.has(profile) };
 }
