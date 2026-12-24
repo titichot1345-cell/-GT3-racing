@@ -271,7 +271,7 @@ try {
   const race = sprint.page;
   await race.locator('a[href="race.html"]').tap();
   await race.locator('#garage').waitFor({ state: 'visible' });
-  assert.equal(await race.locator('#name').innerText(), 'Club Circuit');
+  assert.equal(await race.locator('#name').textContent(), 'Club Circuit');
   for (const [power, gears] of [[404, 6], [416, 6], [416, 6], [745, 8]]) {
     assert.ok((await race.locator('#specs').innerText()).includes(power + ' kW'));
     await race.locator('#specs').tap();
@@ -369,7 +369,7 @@ try {
   console.log('PASS lighting selection, persistence and restoration of the shadow pass');
   await race.locator('#trackChoice').selectOption('albert');
   await race.locator('#garage').waitFor({state:'visible',timeout:60000});
-  assert.match(await race.locator('#name').innerText(),/Albert Park/);
+  assert.match(await race.locator('#name').textContent(),/Albert Park/);
   assert.match(await race.locator('#details').innerText(),/5.278/);
   await race.locator('#start').tap();
   await race.waitForFunction(() => document.querySelector('#metrics').textContent.includes('PATHS'));
@@ -421,10 +421,28 @@ try {
   });
   assert.equal(green,0);
   console.log('PASS Albert 2D grass exclusion across 15,840 pixel samples');
+  // Garage layout must keep the main actions reachable on compact portrait and landscape.
+  const originalViewport = race.viewportSize();
+  for (const size of [{width:320,height:568},{width:390,height:844},{width:568,height:320},{width:1280,height:720}]){
+    await race.setViewportSize(size);
+    const layout = await race.evaluate(() => {
+      const ids = ['trackChoice','laps','stintSetup','prev','next','specs','options','listen','quickSolo','start'];
+      return ids.map(id=>{const r=document.getElementById(id).getBoundingClientRect();
+        return {id,inside:r.width>0&&r.height>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth+.5&&r.bottom<=innerHeight+.5};});
+    });
+    assert.ok(layout.every(item=>item.inside),JSON.stringify({size,layout}));
+  }
+  await race.setViewportSize(originalViewport);
+  assert.ok((await race.locator('#routeLine').getAttribute('d')).endsWith('Z'));
+  await race.locator('#quickSolo').tap();
+  assert.match(await race.locator('#sessionType').innerText(),/SOLO/);
+  await race.locator('#pause').tap();
+  await race.locator('#exit').tap();
+  console.log('PASS garage responsive layout and direct solo launch');
   console.log('PASS Albert 2D launch, acceleration, metrics and camera');
   await race.locator('#trackChoice').selectOption('club');
   await race.locator('#garage').waitFor({state:'visible',timeout:60000});
-  assert.equal(await race.locator('#name').innerText(),'Club Circuit');
+  assert.equal(await race.locator('#name').textContent(),'Club Circuit');
   console.log('PASS original Albert Park circuit selection and return to Club Circuit');
   // Test local imports with silent data fixtures (no private recordings in Git).
   const clips = [];

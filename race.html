@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>GT3 Racing • Phase 12</title>
+  <title>GT3 Racing • Race Setup</title>
   <link rel="stylesheet" href="race.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
 </head>
@@ -17,19 +17,29 @@
       <div class="actions">
         <button id="listen" aria-pressed="false"><i class="wave" aria-hidden="true"></i><span>ลองเสียง</span></button>
         <button id="options">ตั้งค่า</button>
-        <label class="tile" id="import">เปิดชุด GLB<input id="files" type="file" accept=".glb" multiple></label>
       </div>
     </header>
+    <div id="preRace">
     <div id="venue">
+      <div class="sessionTag">SPRINT RACE</div>
       <h1 id="name"></h1><div id="details"></div>
+      <div class="raceFields">
       <div id="trackSetup"><label for="trackChoice">สนาม</label>
         <select id="trackChoice"><option value="albert">Albert Park 2D · 5.278 กม.</option><option value="imported" hidden>Spa / สนามนำเข้า</option><option value="club">Club Circuit</option></select>
       </div>
       <div id="raceSetup"><label for="laps">จำนวนรอบ</label>
         <select id="laps"><option value="1">1 รอบ</option><option value="3">3 รอบ</option><option value="5">5 รอบ</option></select>
       </div>
+      </div>
       <button id="stintSetup" aria-label="ตั้งค่ายาง น้ำมัน และสภาพสนาม"></button>
       <div id="listening" hidden></div>
+    </div>
+    <div class="routeCard">
+      <svg id="routeDiagram" role="img" aria-label="ผังสนามและจุดออกตัว" xmlns="http://www.w3.org/2000/svg">
+        <path id="routeBase"/><path id="routeLine"/><circle id="routeOrigin"/>
+      </svg>
+      <span>START / FINISH</span>
+    </div>
     </div>
     <div id="dock">
       <div class="picker">
@@ -38,7 +48,10 @@
           <button id="specs" aria-label="ดูสเปกรถ" aria-haspopup="dialog"></button></div>
         <button id="next" aria-label="รถคันถัดไป">›</button>
       </div>
-      <button id="start" class="go">เริ่มแข่ง <span class="arrow"></span></button>
+      <div class="launchActions">
+        <button id="quickSolo" type="button">ฝึกขับเดี่ยว</button>
+        <button id="start" class="go">เริ่มแข่ง <span class="arrow"></span></button>
+      </div>
     </div>
     <p id="hint">กดคันเร่งค้างเพื่อขับตามโค้ง ใช้ซ้าย–ขวาเปลี่ยนไลน์แซง</p>
   </main>
@@ -153,6 +166,7 @@
           <option value="auto">อัตโนมัติ</option><option value="low">ต่ำ • 60%</option>
           <option value="medium">กลาง • 80%</option><option value="high">สูง • 100%</option>
         </select></div>
+        <label class="tile" id="import">เปิดชุด GLB<input id="files" type="file" accept=".glb" multiple></label>
       <button id="exportStats" type="button" hidden>บันทึกข้อมูลการขับ JSON</button>
       <div class="bar"><label for="stats">แสดง FPS และภาระการเรนเดอร์</label><input type="checkbox" id="stats"></div>
       <details><summary>ชุดเสียงบันทึกจริง (.gt3audio)</summary>

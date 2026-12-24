@@ -133,6 +133,15 @@ function minimap(course) {
   const x = Math.min(...xs), z = Math.min(...zs);
   const scale = Math.min(262 / (Math.max(...xs) - x), 282 / (Math.max(...zs) - z));
   const point = (px, pz) => [19 + (px - x) * scale, 19 + (pz - z) * scale];
+  // The garage and HUD share the active circuit projection.
+  const w = (Math.max(...xs)-x)*scale, h = (Math.max(...zs)-z)*scale;
+  el('routeDiagram').setAttribute('viewBox', '0 0 '+(w+38)+' '+(h+38));
+  const line = 'M'+course.points.map(([px,,pz])=>point(px,pz).join(',')).join('L')+'Z';
+  for(const id of ['routeBase','routeLine']) el(id).setAttribute('d',line);
+  const [cx,cy] = point(xs[0],zs[0]);
+  el('routeOrigin').setAttribute('cx',cx);
+  el('routeOrigin').setAttribute('cy',cy);
+  el('routeOrigin').setAttribute('r',8);
   const track = new Path2D();
   for (const [px, , pz] of course.points) track.lineTo(...point(px, pz));
   track.closePath();
@@ -404,6 +413,7 @@ el('specs').onclick = () => showSpecs(race.physics.car, el('model').textContent)
 el('next').onclick = () => selectCar(1);
 el('prev').onclick = () => selectCar(-1);
 el('start').onclick = () => start(false);
+el('quickSolo').onclick = () => start(true);
 el('retry').onclick = () => start(solo);
 el('solo').onclick = () => {
   el('specSheet').close();
