@@ -18,3 +18,12 @@ The solver is a planar vehicle with constrained suspension heave. The road dimen
 ## Tests
 
 Run `npm test` for track length and closure, individual tyre surface forces, slope response, wall collisions, steering and an assisted Albert Park lap. Run `npm run test:browser` for local WebGL 2 and emulated touch layouts, camera cycling and circuit selection. The private offline release keeps the prior model and recorded-sound payload unchanged.
+
+## Verified geometry reference for refinement
+
+Sources: [FIA 2022 official media kit, pp. 19–20](https://www.fia.com/sites/default/files/gp22_166_media_kit_v2.pdf), [F1 circuit changes](https://www.formula1.com/nl-NL/latest/article/why-the-albert-park-changes-should-add-up-to-a-thrilling-racing-spectacle.5XY84WeuRvqgKRkRGSjGKb), [FIA 2025 media kit p. 59](https://www.fia.com/sites/default/files/pdf_saudi_media_kit-2025-english.pdf#page=59).
+
+- Current lap: 5278 m, 14 turns.
+- Turn 1 widening: 2.5 m; Turn 3: 4 m; Turn 6: 7.5 m; Turn 11 approach: 12 to 15 m; Turn 13 widening: 3.5 m.
+- Lakeside Drive high-speed section: approximately 1300 m. Pit lane widened from 12 to 14 m.
+- Widening amounts are changes, not absolute widths. Do not add them blindly to the current mapped alignment. Exact edge coordinates, turn chainages, elevation and crossfall remain unverified. These references are not a full engineering survey.

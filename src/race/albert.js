@@ -70,12 +70,14 @@ export function createAlbertTrack(course=albertCourse()) {
     const p=course.at(d), k=headingChange(d), inside=side*k>0;
     const extra=inside ? clamp(.77/Math.max(.001,Math.abs(k))-p.width,1.4,4.5) :
       3.7+Math.min(11,Math.abs(k)*370);
-    return side*(p.width+extra);
+    return side*(p.width+Math.max(1.9,extra));
   };
   const roadEdge=(d,side)=>side*course.at(d).width;
+  const pitWidth=14; // FIA/F1 post-2022 pit lane width, metres.
+  const pitInner=d=>roadEdge(d,-1)-.45;
   const pitOuter=(d)=>{
     const q=pitDistance(d), f=clamp((q+340)/85,0,1)*clamp((226-q)/75,0,1);
-    return Math.min(edge(d,-1),-(course.at(d).width+3+16*f));
+    return Math.min(edge(d,-1),pitInner(d)-pitWidth*f-.45);
   };
   const asphalt=asphaltMap();
   function ribbon(name, sides, heights, color, alt, filter=()=>true) {
@@ -97,7 +99,12 @@ export function createAlbertTrack(course=albertCourse()) {
     geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
     const material=mat(name,0xffffff,true);
-    if(name==='road'||name==='road-pit')material.map=asphalt;
+    if(name==='road'||name==='road-pit') {
+      material.map=asphalt;
+      material.polygonOffset=true;
+      material.polygonOffsetFactor=-1;
+      material.polygonOffsetUnits=-2;
+    }
     const mesh=new THREE.Mesh(geo,material);
     track.add(mesh);
     return mesh;
@@ -115,9 +122,9 @@ export function createAlbertTrack(course=albertCourse()) {
     ribbon('kerb',[d=>r(d)+side*.20,d=>r(d)+side*.63],[kerb,kerb],PALETTE.red,PALETTE.white,isCorner);
     ribbon('kerb',[d=>r(d)+side*.63,k],[kerb,flat],PALETTE.red,PALETTE.white,isCorner);
     ribbon('grass',[r,k],[()=>-.006,()=>-.006],PALETTE.grass,null,d=>!isCorner(d));
-    ribbon('grass',[k,shoulder],[flat,()=>-.015],PALETTE.grass);
-    ribbon('grass',[shoulder,yard],[()=>-.015,()=>-.015],PALETTE.grass,null,d=>!isCorner(d)||side*headingChange(d)>0);
-    ribbon('gravel',[shoulder,yard],[()=>-.015,()=>-.015],PALETTE.gravel,null,d=>isCorner(d)&&side*headingChange(d)<=0);
+    ribbon('grass',[k,shoulder],[()=>-.025,()=>-.025],PALETTE.grass);
+    ribbon('grass',[shoulder,yard],[()=>-.025,()=>-.025],PALETTE.grass,null,d=>(!isCorner(d)||side*headingChange(d)>0)&&!(side===-1&&pitDistance(d)>-330&&pitDistance(d)<215));
+    ribbon('gravel',[shoulder,yard],[()=>-.015,()=>-.015],PALETTE.gravel,null,d=>isCorner(d)&&side*headingChange(d)<=0&&!(side===-1&&pitDistance(d)>-330&&pitDistance(d)<215));
     // White edge markings sit inside the asphalt.
     ribbon('marking',[d=>r(d)-side*.21,d=>r(d)-side*.08],[()=>.013,()=>.013],PALETTE.white);
     // Continuous concrete wall, top cap and catch fence. The outer wall opens
@@ -128,23 +135,23 @@ export function createAlbertTrack(course=albertCourse()) {
       ribbon('wall-back',[d=>o(d)+side*.34,d=>o(d)+side*.34],[()=>.97,flat],PALETTE.steel,null,filter);
     }
     wall(yard);
-    if(side===-1)wall(d=>r(d)-1.25,d=>pitDistance(d)>-220&&pitDistance(d)<136);
+    if(side===-1)wall(d=>r(d)-.18,d=>pitDistance(d)>-220&&pitDistance(d)<136);
   }
   const onPit=d=>pitDistance(d)>-330&&pitDistance(d)<215;
-  ribbon('road-pit',[d=>roadEdge(d,-1)-1.56,d=>pitOuter(d)+.45],[()=>.012,()=>.012],0x667789,null,onPit);
-  ribbon('pit-mark',[d=>roadEdge(d,-1)-2.1,d=>roadEdge(d,-1)-2.28],[()=>.024,()=>.024],0x8cd1ec,null,onPit);
+  ribbon('road-pit',[pitInner,d=>pitOuter(d)+.45],[()=>.012,()=>.012],0x667789,null,onPit);
+  ribbon('pit-mark',[d=>pitInner(d)-.35,d=>pitInner(d)-.53],[()=>.024,()=>.024],0x8cd1ec,null,onPit);
 
   // Ground and an illustrated lake. Trees and buildings are independently
   // generated from the original asset study rather than imported artwork.
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(3100,3100),mat('park-ground',0x8bc64f));
-  ground.rotation.x=-Math.PI/2;ground.position.y=-1.3;track.add(ground);
+  ground.rotation.x=-Math.PI/2;ground.position.y=-2;track.add(ground);
   const lake=[[-510,-420],[-458,-565],[-295,-682],[-160,-716],[-78,-652],[-59,-510],
     [-125,-278],[-111,-97],[-56,119],[117,224],[298,285],[435,413],
     [492,548],[419,622],[274,590],[172,574],[27,367],[-215,194],[-374,-34],[-493,-240]];
   const shape = new THREE.Shape();
   lake.forEach(([x,z],i)=>i?shape.lineTo(x,-z):shape.moveTo(x,-z));shape.closePath();
   const water=new THREE.Mesh(new THREE.ShapeGeometry(shape),mat('lake',0x4ba8d9));
-  water.rotation.x=-Math.PI/2;water.position.y=-1.28;track.add(water);
+  water.rotation.x=-Math.PI/2;water.position.y=-1.98;track.add(water);
   function inLake(x,z){
     let inside=false;
     for(let i=0,j=lake.length-1;i<lake.length;j=i++){
