@@ -106,3 +106,15 @@ test('an assisted three-lap race records complete sectors, freezes on the final 
   assert.equal(retry.player.timing.laps.length, 0);
   assert.equal(retry.session.time, 0);
 });
+
+test('finish and sector gates are timed within the physics step',()=>{
+  const car={timing:newTiming(),distance:3,finish:null};
+  recordCrossings(car,-1,1,300,1,STEP);
+  assert.equal(car.timing.lapStart,1-.75*STEP);
+  for(let i=1;i<=3;i++){
+    car.distance=100*i+1;
+    recordCrossings(car,100*i-3,i+1,300,1,STEP);
+  }
+  assert.equal(car.finish,4-.25*STEP);
+  assert.ok(Math.abs(car.timing.last-3-.5*STEP)<1e-10);
+});

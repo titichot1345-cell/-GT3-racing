@@ -1,3 +1,5 @@
+import { createPlanView, planModes } from './plan-view.js';
+import { capture } from './diagnostics.js';
 import { installEmbedded, importBanks } from '../audio/import-banks.js';
 import { showSpecs } from './specs.js';
 import { COMPOUNDS } from '../physics/stint.js';
@@ -134,15 +136,21 @@ function minimap(course) {
   const track = new Path2D();
   for (const [px, , pz] of course.points) track.lineTo(...point(px, pz));
   track.closePath();
+  // Rasterize the route once per course. Only the car markers move.
+  const route = document.createElement('canvas');
+  route.width = map.width;
+  route.height = map.height;
+  const base = route.getContext('2d');
+  base.lineJoin = 'round';
+  base.lineWidth = 14;
+  base.strokeStyle = '#081322c0';
+  base.stroke(track);
+  base.lineWidth = 6;
+  base.strokeStyle = 'white';
+  base.stroke(track);
   return () => {
     ctx.clearRect(0, 0, map.width, map.height);
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 14;
-    ctx.strokeStyle = '#081322c0';
-    ctx.stroke(track);
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = 'white';
-    ctx.stroke(track);
+    ctx.drawImage(route, 0, 0);
     for (let i = race.cars.length - 1; i >= 0; i--) {
       const p = course.at(race.cars[i].distance, race.cars[i].offset);
       ctx.beginPath();
@@ -203,7 +211,10 @@ async function load(files, circuit = files ? 'imported' : 'club') {
     el('trackChoice').querySelector('[value="imported"]').hidden=!files;
     el('trackChoice').value=circuit;
     el('trackChoice').querySelector('[value="imported"]').textContent='Spa / สนามจากไฟล์';
-    view = createView(el('world'), pack);
+    el('world').hidden = !!pack.plan;
+    el('plan').hidden = !pack.plan;
+    cameraMode = 0;
+    view = pack.plan ? createPlanView(el('plan'), pack) : createView(el('world'), pack);
     view.configure(monitor.configure(options.quality, performance.now() - began), sceneLight());
     paintMap = minimap(pack.course);
     selected = 0;
@@ -224,7 +235,18 @@ async function load(files, circuit = files ? 'imported' : 'club') {
     }
   }
 }
+const historySamples = [];
+let ticks = 0, windowTime = 0;
+el('exportStats').onclick = () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(historySamples)], {type:'application/json'}));
+  link.download = 'gt3-telemetry.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+};
 function start(single) {
+  historySamples.length = ticks = windowTime = 0;
+  el('exportStats').hidden = true;
   view.resetCamera();
   solo = single;
   selectCar(0, single);
@@ -318,12 +340,14 @@ function frame(now) {
     dirty = false;
   }
   if (mode === 'driving') {
+    windowTime += elapsed;
     if (countdown > 0) countdown -= elapsed;
     else {
       accumulator += dt;
       const command = input.read();
       while (accumulator >= STEP) {
         race.tick(command);
+        ticks++;
         accumulator -= STEP;
       }
     }
@@ -332,12 +356,19 @@ function frame(now) {
     if (sample?.resize) view.rescale(sample.scale);
     const info = view.draw(race, models, false, cameraMode);
     if (sample) {
+      const hz = ticks / windowTime;
+      ticks = windowTime = 0;
       if (options.stats) {
         const heap = performance.memory?.usedJSHeapSize;
+        const row = capture(race, sample, input.read(), hz, heap);
+        historySamples.push(row);
+        if (historySamples.length > 120) historySamples.shift();
+        el('exportStats').hidden = false;
         el('metrics').textContent = [
           Math.round(sample.fps) + ' FPS   ' + sample.ms.toFixed(1) + ' ms',
-          info.triangles.toLocaleString('en') + ' TRI   ' + info.calls + ' CALLS',
-          info.width + '×' + info.height + '   ' + info.textures + ' TEX',
+          Math.round(hz) + ' Hz  ' + row.yaw.toFixed(2) + ' rad/s',
+          pack.plan ? info.paths + ' PATHS' : info.triangles.toLocaleString('en') + ' TRI   ' + info.calls + ' CALLS',
+          info.width + '×' + info.height + (pack.plan ? '  2D' : '   ' + info.textures + ' TEX'),
           'LOAD ' + (sample.loadTime / 1000).toFixed(2) + ' s' + (heap ? '  JS ' + Math.round(heap / 1048576) + ' MB' : '')
         ].join('\n');
       }
@@ -384,7 +415,7 @@ el('exit').onclick = garage;
 el('view').onclick = () => {
   cameraMode=(cameraMode+1)%cameraModes.length;
   view.resetCamera();
-  el('cameraMode').textContent=cameraModes[cameraMode].label;
+  el('cameraMode').textContent=pack.plan ? planModes[cameraMode] : cameraModes[cameraMode].label;
   el('cameraMode').hidden=false;
   cameraNoticeUntil=performance.now()+1800;
 };

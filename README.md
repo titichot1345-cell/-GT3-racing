@@ -94,3 +94,9 @@ The first command runs numerical, input-event and local build/HTTP tests, includ
 See [powertrain and driver aids](docs/POWERTRAIN.md), [suspension physics](docs/SUSPENSION.md), [Phase 2 tyre physics](docs/FOUR_WHEEL_TYRES.md), [Phase 1 reference](docs/VEHICLE_PHYSICS.md), [roadmap](docs/ROADMAP.md), [tooling policy](TOOLING_POLICY.md), and [QA results](docs/QA_LOG.md).
 
 This prototype uses nominal values and a vertical force balance with pitch and roll inertia. It omits wheel hop, detailed linkage kinematics and measured tyre curves. Real GT3 calibration and physical Android/iOS performance remain unverified. Keep paid services and automated workflows disabled pending the required checks.
+
+## V2 development build
+
+After building and serving locally, open index.html → GT3 • Race → Albert Park 2D.
+Use the FPS toggle in settings for local JSON telemetry. See the
+[core report and controls](docs/CORE-V2.md) for scope and limitations.

@@ -17,7 +17,22 @@ export function albertCourse() {
   const curve = new THREE.CatmullRomCurve3(raw, true, 'centripetal');
   curve.arcLengthDivisions = 24000;
   const count = 1508;
-  const p = Array.from({length:count}, (_,i)=>curve.getPointAt(i/count));
+  let p = Array.from({length:count}, (_,i)=>curve.getPointAt(i/count));
+  // A sparse map kink can invert the inner edge of a constant-width road.
+  // Relax only vertices with a local radius below the inner wall clearance.
+  const minRadius = 13;
+  for (let pass=0;pass<24;pass++) {
+    let changed=false;
+    p=p.map((b,i)=>{
+      const a=p[(i+count-1)%count], c=p[(i+1)%count];
+      const u=b.clone().sub(a), v=c.clone().sub(b);
+      const curvature=2*u.clone().cross(v).length()/(u.length()*v.length()*a.distanceTo(c));
+      if(curvature<=1/minRadius)return b;
+      changed=true;
+      return b.clone().lerp(a.clone().lerp(c,u.length()/(u.length()+v.length())),.45);
+    });
+    if(!changed)break;
+  }
   const length = p.reduce((sum,a,i)=>sum+a.distanceTo(p[(i+1)%count]),0);
   const scale = ALBERT_LENGTH/length;
   const point = i=>p[(i+count)%count];
@@ -63,7 +78,18 @@ function asphaltMap() {
 // Track geometry and collision use the same horizontal ribbon samples.
 export function createAlbertTrack(course=albertCourse()) {
   const track = new THREE.Group(), length=course.length, count=course.points.length;
-  const sample = Array.from({length:count+1},(_,i)=>length*i/count);
+  // Follow actual polyline vertices, including the closing segment.
+  const sample = [0];
+  for (let i=0;i<count;i++) {
+    const [x,,z]=course.points[i], [nx,,nz]=course.points[(i+1)%count];
+    const a=sample.at(-1), b=a+Math.hypot(nx-x,nz-z), m=(a+b)/2;
+    // at() changes the heading interpolation at mid-segment. Preserve that
+    // knot where a straight edge would miss the contact patch by > 2 cm.
+    const pa=course.at(a), pb=course.at(b), pm=course.at(m);
+    if (Math.abs(angle(pa.heading+pb.heading-2*pm.heading))*pm.width/2>.02) sample.push(m);
+    sample.push(b);
+  }
+  const plan = { ribbons: [], objects: [] };
   const pitDistance = d=>mod(d+length/2,length)-length/2;
   const headingChange=d=>angle(course.at(d+9).heading-course.at(d-9).heading)/18;
   const edge = (d,side) => {
@@ -77,10 +103,12 @@ export function createAlbertTrack(course=albertCourse()) {
     const q=pitDistance(d), f=clamp((q+340)/85,0,1)*clamp((226-q)/75,0,1);
     return Math.min(edge(d,-1),-(course.at(d).width+3+16*f));
   };
+  const onPit=d=>pitDistance(d)>-330&&pitDistance(d)<215;
+  const pitInner=d=>roadEdge(d,-1)-1.56;
   const asphalt=asphaltMap();
   function ribbon(name, sides, heights, color, alt, filter=()=>true) {
     const vertices=[],colors=[],uvs=[];
-    for(let i=0;i<count;i++){
+    for(let i=0;i<sample.length-1;i++){
       const a=sample[i], b=sample[i+1];
       if(!filter((a+b)/2))continue;
       const c=new THREE.Color(alt && Math.floor(a/4)%2 ? alt : color);
@@ -99,6 +127,8 @@ export function createAlbertTrack(course=albertCourse()) {
     const material=mat(name,0xffffff,true);
     if(name==='road'||name==='road-pit')material.map=asphalt;
     const mesh=new THREE.Mesh(geo,material);
+    if (name !== 'barrier' && name !== 'wall-back')
+      plan.ribbons.push({name, vertices:geo.attributes.position.array, color, alt});
     track.add(mesh);
     return mesh;
   }
@@ -115,9 +145,14 @@ export function createAlbertTrack(course=albertCourse()) {
     ribbon('kerb',[d=>r(d)+side*.20,d=>r(d)+side*.63],[kerb,kerb],PALETTE.red,PALETTE.white,isCorner);
     ribbon('kerb',[d=>r(d)+side*.63,k],[kerb,flat],PALETTE.red,PALETTE.white,isCorner);
     ribbon('grass',[r,k],[()=>-.006,()=>-.006],PALETTE.grass,null,d=>!isCorner(d));
-    ribbon('grass',[k,shoulder],[flat,()=>-.015],PALETTE.grass);
-    ribbon('grass',[shoulder,yard],[()=>-.015,()=>-.015],PALETTE.grass,null,d=>!isCorner(d)||side*headingChange(d)>0);
-    ribbon('gravel',[shoulder,yard],[()=>-.015,()=>-.015],PALETTE.gravel,null,d=>isCorner(d)&&side*headingChange(d)<=0);
+    const pit=d=>side<0 && onPit(d);
+    ribbon('grass',[k,shoulder],[flat,()=>-.015],PALETTE.grass,null,d=>!pit(d));
+    if(side<0){
+      ribbon('grass',[k,pitInner],[flat,()=>.012],PALETTE.grass,null,pit);
+      ribbon('grass',[d=>yard(d)+.45,yard],[()=>.012,flat],PALETTE.grass,null,pit);
+    }
+    ribbon('grass',[shoulder,yard],[()=>-.015,()=>-.015],PALETTE.grass,null,d=>!pit(d)&&(!isCorner(d)||side*headingChange(d)>0));
+    ribbon('gravel',[shoulder,yard],[()=>-.015,()=>-.015],PALETTE.gravel,null,d=>!pit(d)&&isCorner(d)&&side*headingChange(d)<=0);
     // White edge markings sit inside the asphalt.
     ribbon('marking',[d=>r(d)-side*.21,d=>r(d)-side*.08],[()=>.013,()=>.013],PALETTE.white);
     // Continuous concrete wall, top cap and catch fence. The outer wall opens
@@ -130,8 +165,7 @@ export function createAlbertTrack(course=albertCourse()) {
     wall(yard);
     if(side===-1)wall(d=>r(d)-1.25,d=>pitDistance(d)>-220&&pitDistance(d)<136);
   }
-  const onPit=d=>pitDistance(d)>-330&&pitDistance(d)<215;
-  ribbon('road-pit',[d=>roadEdge(d,-1)-1.56,d=>pitOuter(d)+.45],[()=>.012,()=>.012],0x667789,null,onPit);
+  ribbon('road-pit',[pitInner,d=>pitOuter(d)+.45],[()=>.012,()=>.012],0x667789,null,onPit);
   ribbon('pit-mark',[d=>roadEdge(d,-1)-2.1,d=>roadEdge(d,-1)-2.28],[()=>.024,()=>.024],0x8cd1ec,null,onPit);
 
   // Ground and an illustrated lake. Trees and buildings are independently
@@ -141,6 +175,7 @@ export function createAlbertTrack(course=albertCourse()) {
   const lake=[[-510,-420],[-458,-565],[-295,-682],[-160,-716],[-78,-652],[-59,-510],
     [-125,-278],[-111,-97],[-56,119],[117,224],[298,285],[435,413],
     [492,548],[419,622],[274,590],[172,574],[27,367],[-215,194],[-374,-34],[-493,-240]];
+  plan.lake=lake;
   const shape = new THREE.Shape();
   lake.forEach(([x,z],i)=>i?shape.lineTo(x,-z):shape.moveTo(x,-z));shape.closePath();
   const water=new THREE.Mesh(new THREE.ShapeGeometry(shape),mat('lake',0x4ba8d9));
@@ -156,6 +191,8 @@ export function createAlbertTrack(course=albertCourse()) {
 
   const batches=new Map();
   function instance(name,color,geometry,x,y,z,sx,sy,sz,heading=0){
+    if (['leaf','stand-roof','garage-roof','grid'].includes(name))
+      plan.objects.push({name,x,z,w:sx,h:sz,heading});
     const key=name+color;
     if(!batches.has(key))batches.set(key,{name,color,geometry,transforms:[]});
     const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),-heading);
@@ -258,5 +295,5 @@ export function createAlbertTrack(course=albertCourse()) {
   const surface=buildSurface(track);
   course.ground=surface;
   splitTrack(track);
-  return { title:'Albert Park • Melbourne',course,track,surface:(x,z)=>surface(x,z)??'grass' };
+  return { title:'Albert Park • Melbourne',course,track,plan,surface:(x,z)=>surface(x,z)??'grass' };
 }

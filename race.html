@@ -8,6 +8,7 @@
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
 </head>
 <body>
+  <canvas id="plan" hidden aria-label="สนาม Albert Park มุมสูง 2D"></canvas>
   <canvas id="world" aria-label="สนามแข่งสามมิติ"></canvas>
   <div id="loading" role="status">กำลังโหลดสนามและรถ…</div>
   <main id="garage" hidden>
@@ -22,7 +23,7 @@
     <div id="venue">
       <h1 id="name"></h1><div id="details"></div>
       <div id="trackSetup"><label for="trackChoice">สนาม</label>
-        <select id="trackChoice"><option value="albert">Albert Park · 5.278 กม.</option><option value="imported" hidden>Spa / สนามนำเข้า</option><option value="club">Club Circuit</option></select>
+        <select id="trackChoice"><option value="albert">Albert Park 2D · 5.278 กม.</option><option value="imported" hidden>Spa / สนามนำเข้า</option><option value="club">Club Circuit</option></select>
       </div>
       <div id="raceSetup"><label for="laps">จำนวนรอบ</label>
         <select id="laps"><option value="1">1 รอบ</option><option value="3">3 รอบ</option><option value="5">5 รอบ</option></select>
@@ -152,6 +153,7 @@
           <option value="auto">อัตโนมัติ</option><option value="low">ต่ำ • 60%</option>
           <option value="medium">กลาง • 80%</option><option value="high">สูง • 100%</option>
         </select></div>
+      <button id="exportStats" type="button" hidden>บันทึกข้อมูลการขับ JSON</button>
       <div class="bar"><label for="stats">แสดง FPS และภาระการเรนเดอร์</label><input type="checkbox" id="stats"></div>
       <details><summary>ชุดเสียงบันทึกจริง (.gt3audio)</summary>
         <p>โหลดชุดเสียง Flat-6 สำหรับ Porsche หรือ F1 V6 สำหรับ Formula (รถทดลอง 04) เลือกโหลดทั้งสองไฟล์พร้อมกันได้ กด “ลองเสียง” เพื่อฟังช่วงเร่งและลดเกียร์ F1 ใช้ช่วงเสียงจากรอบวิ่งจริง ไม่มีคลิปพิตหรือรอบเดินเบาแยก</p>

@@ -136,9 +136,10 @@ export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions
       }
     }
   }
+  const previous = new Float64Array(count);
   function tick(input) {
     if (player.finish !== null) return;
-    const previous = cars.map(car => car.distance);
+    for (let i=0;i<count;i++) previous[i]=cars[i].distance;
     session.time += STEP;
     session.flash = Math.max(0, session.flash - STEP);
     for (let i = 1; i < count; i++) {
@@ -186,9 +187,15 @@ export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions
       car.spin += car.speed * STEP / spec.wheelRadius;
     }
     updatePlayer(input);
+    // Contact resolution changes the velocity after the tyre solver.
+    player.speed = state.speed = Math.hypot(state.vx, state.vz);
+    const sn=Math.sin(state.heading), cs=Math.cos(state.heading);
+    state.longitudinalSpeed=sn*state.vx-cs*state.vz;
+    state.lateralSpeed=cs*state.vx+sn*state.vz;
     for (let i = 0; i < cars.length; i++) {
-      recordCrossings(cars[i], previous[i], session.time, course.length, totalLaps);
+      recordCrossings(cars[i], previous[i], session.time, course.length, totalLaps, STEP);
     }
+    if (player.finish !== null) session.time = player.finish;
     session.position = orderedCars(cars).indexOf(player) + 1;
   }
   return { physics, session, player, cars, tick, recover: place, standings: () => orderedCars(cars) };

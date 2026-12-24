@@ -83,3 +83,14 @@ test('a sprint runs a complete lap against three opponents and freezes the resul
   assert.deepEqual(race.session, final);
   assert.equal(final.time, race.player.finish);
 });
+
+test('wall impulse updates speed and body-frame velocity on the same tick',()=>{
+  const track=practiceCourse();
+  track.resolveWall=s=>{s.vx=3;s.vz=4;return 2;};
+  const race=createRace(track,1);
+  race.tick(gas);
+  const s=race.physics.state;
+  assert.equal(s.speed,5);
+  assert.equal(race.player.speed,5);
+  assert.ok(Math.abs(Math.hypot(s.longitudinalSpeed,s.lateralSpeed)-5)<1e-9);
+});
