@@ -77,3 +77,40 @@ selection, specifications and recording preview remain available. The direct
 solo action invokes the existing one-car practice session. Local GLB import
 is under settings. The existing index.html physics lab and driving HUD stay
 unchanged. Layout tests cover compact portrait and landscape viewports.
+
+## Racecraft and simcade handling update
+
+Rival pace factors are now bounded at 94/96/98% of the existing per-car
+track speed plan (from 82.5/87/91.5% for a three-rival grid). Acceleration
+is limited by each vehicle's power and driven-axle grip, braking by its brake
+force and grip. Lane targets follow upcoming curvature, not a sine-wave weave;
+rivals look at available space, hold room alongside other cars and brake
+progressively if blocked. The opponent model remains a lightweight route
+follower, not a second full four-wheel physics simulation. No rubber-banding
+or artificial catch-up boost is added. At actual AI contact, bounded positional
+separation remains a collision fallback.
+
+Race mode alone raises front/rear cornering stiffness by 18%/22% respectively;
+the tyre friction circle, surface multipliers, mass, drivetrain, inertia,
+steering lock and physics lab settings are unchanged. This is an illustrative
+simcade tune, not a calibrated real-car tyre parameter.
+
+Deterministic first flying lap at Albert Park, four equal Porsche-2024
+profiles, three-lap session, full throttle, default steering assist and no
+stint setup; simulation time rather than real-time FPS:
+
+| Driver | Before (s) | After (s) |
+| --- | ---: | ---: |
+| Player | 163.368 | 159.816 |
+| Rival 1 | 176.935 | 163.741 |
+| Rival 2 | 170.415 | 161.542 |
+| Rival 3 | 164.865 | 159.634 |
+
+No player contacts in either run. In isolated Porsche testing, acceleration to
+160 km/h followed by an 0.8-second 85% steering command with 60% throttle
+and then lift-off reduced peak absolute body lateral speed from 1.686 to
+1.301 m/s (22.8%); velocity did not snap to heading. Automated checks cover
+Porsche, AMG and Formula at 100, 160 and 220 km/h, grip budgets, wet/dry
+AI limits, clear/blocked passing lanes, bounded rival contacts and the
+Albert Park lap comparison. Human difficulty and physical-device handling
+remain to be evaluated.
