@@ -1,6 +1,17 @@
 # GT3 Racing
 A new, original web-native GT3-inspired racing simulator. Three.js r180 / WebGL 2 handles rendering; JavaScript implements the simulation independently. No legacy game code or proprietary game engine.
 
+## GitHub Pages deployment
+
+Publish the **contents of `dist/`**, not the raw source branch, to the root
+of the existing `gh-pages` publishing branch. Build from the canonical
+`phase-12-formula-onboard` branch with `npm ci`, `npm test` and
+`npm run build`. The static output includes local Three.js modules, both
+HTML entry points, circuit-data attribution, and `.nojekyll`. Do not
+merge the publishing branch or experimental branches back into game source.
+Check the Pages workflow and open both the published `index.html` and
+`race.html` after publishing.
+
 ## V2 — Racing expansion
 
 The garage offers twelve original procedural car designs (nine GT3, three
