@@ -1,5 +1,7 @@
 # Unreleased • V2 core
 
+- Add car-specific light signatures, exhaust/diffuser details and Formula body details; merge rigid untextured meshes without merging wheel pivots. Add bounded aero and brake balance settings, Pro traffic anticipation and passing commitment, AI pedal-state audio and 2D scenery colour variation. Default car setup and Normal/Rookie pace remain unchanged.
+
 - Restore Phase 12 perspective 3D road, car and barrier rendering, while replacing built-in off-track scenery with illustrated 2D billboards. Keep all V2 race features and explicit opt-in 2D compatibility mode.
 
 - Make index.html enter the Albert Park 2D garage; use Canvas 2D for every circuit, including projected Club and imported surfaces. Keep the original test lab separately at lab.html.

@@ -25,6 +25,20 @@ Imported GLB tracks retain their original geometry and recognized tree cards;
 arbitrary imported scenery has not been validated as all 2D.
 The powertrain lab remains separate at `lab.html`.
 
+## V2 — Garage engineering and racecraft
+
+Before a race, open Setup. Select balanced (original setup), low drag
+(-12% lift area, -6% drag area) or high downforce (+12% lift area, +7% drag area).
+Front brake balance may move by three percentage points from the original
+vehicle setup. Only the player is affected; the default remains unchanged.
+Settings persist locally and are locked during a session. Reset restores the
+original aero and brake balance. Values are simcade tuning assumptions.
+Pro AI commits to a clear passing side and anticipates closing speed within
+existing acceleration/braking limits. It remains a simplified path-following
+controller, not the full four-wheel solver. Existing audio layers use AI pedal
+state and individual wheel surface contacts. Original illustrative car details
+are batched by material, with independent wheel and body animation retained.
+
 ## V2 — Racing expansion
 
 The garage offers twelve original procedural car designs (nine GT3, three

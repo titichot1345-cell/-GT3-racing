@@ -1,14 +1,14 @@
-import { addClubScenery } from './scenery.js?v=hybrid-r1';
+import { addClubScenery } from './scenery.js?v=hybrid-r2';
 import { cartoonTrack } from './cartoon.js';
 import { splitTrack } from './detail.js';
-import { createAlbertTrack, createMappedTrack } from './albert.js?v=hybrid-r1';
+import { createAlbertTrack, createMappedTrack } from './albert.js?v=hybrid-r2';
 import { buildBarriers } from './barriers.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCourse, practiceCourse, racingLine } from './course.js';
-import { buildSurface } from './detail.js?v=hybrid-r1';
-import { projectTrack } from './track-plan.js?v=hybrid-r1';
-import { createRaceCar, raceCarDesigns } from '../renderer/race-car.js';
+import { buildSurface } from './detail.js?v=hybrid-r2';
+import { projectTrack } from './track-plan.js?v=hybrid-r2';
+import { createRaceCar, raceCarDesigns } from '../renderer/race-car.js?v=hybrid-r2';
 import { mappedCircuits } from './mapped-data.js';
 
 function practiceTrack(course) {

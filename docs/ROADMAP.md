@@ -23,3 +23,13 @@ The physics lab remains available alongside the sprint. Three.js is bundled into
 2. Next verify frame pacing and camera behavior under sustained load, then validate
    track widths, pit transitions and sector locations against additional survey data.
 3. Follow with handling, sound, racecraft, race management, graphics, performance and release QA.
+
+### V2 hybrid — follow-up
+- Hybrid 3D road/car/barrier with 2D scenery shipped via PR #27; Pages via #28.
+  User reported successful play on a real phone after that release.
+- Current iteration: distinct original car details and rigid-mesh batching,
+  pre-race aerodynamic and brake balance settings, Pro passing decisions,
+  illustrated scenery variation, and pedal-responsive rival audio.
+- Still open: full four-wheel AI physics, real car data/license validation,
+  calibrated engine recordings, more circuit-specific scenery and measured
+  sustained hardware FPS. Keep the hybrid rendering direction.

@@ -1,4 +1,4 @@
-import { driveRival } from './ai.js';
+import { driveRival } from './ai.js?v=hybrid-r2';
 import { STEP } from '../physics/engine.js';
 import { vehicleFor } from '../physics/vehicles.js';
 import { newTiming, recordCrossings } from './timing.js';

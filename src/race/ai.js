@@ -31,13 +31,15 @@ function racingOffset(course, distance, speed) {
 
 export function driveRival(course, car, cars, index, weatherGrip, step, difficulty='normal') {
   const speed = car.speed;
+  const pro=difficultyLevel(difficulty)==='pro';
+  car.intent='race';
   const { acceleration, braking } = rivalLimits(car.spec, speed, weatherGrip);
   const edge = Math.min(course.at(car.distance).width, course.at(car.distance + speed * .4).width) - 1.2;
   let lane = racingOffset(course, car.distance, speed);
   const preview = 5 + .12 * speed;
   let target = Math.min(car.speedAt(car.distance), car.speedAt(car.distance + preview)) *
     rivalPace(index,difficulty) * Math.sqrt(weatherGrip);
-  let ahead, aheadGap = 18 + speed * .55;
+  let ahead, aheadGap = 18 + speed * (pro ? .75 : .55);
   // Find a slower or blocking car on our current/intended path; don't move
   // into another driver's lane unless there is room both ahead and behind.
   for (const other of cars) {
@@ -59,7 +61,26 @@ export function driveRival(course, car, cars, index, weatherGrip, step, difficul
     const options = [ahead.offset - 2.65, ahead.offset + 2.65]
       .filter(offset => Math.abs(offset) <= edge && clear(offset))
       .sort((a,b) => Math.abs(a-car.lane) - Math.abs(b-car.lane));
-    if (options.length && (ahead.speed < target + .5 || aheadGap < 12)) lane = options[0];
+    if (options.length && (ahead.speed < target + .5 || aheadGap < 12)){
+      // Pro drivers commit to an open side while passing rather than switching
+      // sides on every physics tick; abandon the line if it is blocked.
+      if(pro&&car.passSide){
+        const sameSide=options.find(offset=>Math.sign(offset-ahead.offset)===car.passSide);
+        lane=sameSide??options[0];
+      }else lane=options[0];
+      car.intent='overtake';
+      if(pro)car.passSide=Math.sign(lane-ahead.offset);
+    }else{
+      car.intent='follow';
+      car.passSide=0;
+    }
+  }else if(pro){
+    // Hold the side until ahead with room to return; never weave defensively.
+    const alongside=cars.some(other=>other!==car&&Math.abs(trackGap(other.distance,car.distance,course.length))<10&&
+      Math.abs(other.offset-car.offset)>=2.06);
+    if(alongside&&car.passSide&&clear(car.lane)){
+      lane=car.lane;car.intent='alongside';
+    }else car.passSide=0;
   }
   // Maintain room while alongside another vehicle instead of cutting back
   // across it towards the optimal line.
@@ -79,11 +100,22 @@ export function driveRival(course, car, cars, index, weatherGrip, step, difficul
   for (const other of cars) {
     if (other === car) continue;
     const gap = trackGap(other.distance, car.distance, course.length);
-    if (gap > 0 && gap < 18 + speed * .55 && Math.abs(other.offset - car.offset) < 2.35) {
+    if (gap > 0 && gap < 18 + speed * (pro ? .75 : .55) && Math.abs(other.offset - car.offset) < 2.35) {
       target = Math.min(target, Math.max(0, other.speed + (gap - 7.5) * .66));
+      if(pro&&speed>other.speed){
+        // Kinematic stopping-distance envelope; reserve a reaction gap.
+        const closing=speed-other.speed;
+        const room=Math.max(0,gap-7.5-closing*.30);
+        target=Math.min(target,Math.sqrt(other.speed**2+2*braking*room));
+        if(car.intent!=='overtake')car.intent='follow';
+      }
     }
   }
   car.speed = Math.max(0, speed + clamp(target - speed, -braking * step, acceleration * step));
+  const change=(car.speed-speed)/step;
+  car.throttle=acceleration>0?clamp(change/acceleration,0,1):0;
+  car.brake=braking>0?clamp(-change/braking,0,1):0;
+  if(car.brake>.25&&car.intent==='race')car.intent='brake';
   car.distance += car.speed * step;
   car.spin += car.speed * step / car.spec.wheelRadius;
 }
