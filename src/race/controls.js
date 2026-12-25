@@ -1,3 +1,12 @@
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(v)?v:0));
+export function gamepadCommand(pads){
+  const pad=Array.from(pads??[]).find(p=>p?.connected&&p.mapping==='standard');
+  if(!pad)return {throttle:0,brake:0,steer:0};
+  const value=i=>clamp(pad.buttons?.[i]?.value,0,1);
+  const axis=clamp(pad.axes?.[0],-1,1),deadzone=.13;
+  const steer=Math.abs(axis)<=deadzone?0:Math.sign(axis)*(Math.abs(axis)-deadzone)/(1-deadzone);
+  return {steer,throttle:value(7),brake:value(6)};
+}
 export function controls() {
   const held = new Map();
   const bindings = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake',
@@ -28,6 +37,7 @@ export function controls() {
   addEventListener('keydown', e => {
     const action = bindings[e.code];
     if (document.querySelector('dialog[open]') || !action || e.altKey || e.ctrlKey || e.metaKey) return;
+    if(e.repeat&&!held.has(e.code))return;
     e.preventDefault();
     held.set(e.code, action);
     update();
@@ -37,9 +47,12 @@ export function controls() {
     reset,
     read() {
       const values = new Set(held.values());
-      const brake = Number(values.has('brake'));
-      return { brake, throttle: brake ? 0 : Number(values.has('gas')),
-        steer: Number(values.has('right')) - Number(values.has('left')) };
+      let pads;try{pads=navigator.getGamepads?.();}catch{}
+      const pad=gamepadCommand(pads);
+      const brake = Math.max(Number(values.has('brake')),pad.brake);
+      const digital=Number(values.has('right'))-Number(values.has('left'));
+      return { brake, throttle: brake>0 ? 0 : Math.max(Number(values.has('gas')),pad.throttle),
+        steer: values.has('right')||values.has('left') ? digital : pad.steer };
     }
   };
 }

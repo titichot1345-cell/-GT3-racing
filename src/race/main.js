@@ -1,22 +1,22 @@
 import { createView, cameraModes } from './view.js?v=hybrid-r2';
 import { createPlanView, planModes } from './plan-view.js?v=hybrid-r2';
-import { capture } from './diagnostics.js?v=hybrid-r2';
+import { capture } from './diagnostics.js?v=hybrid-r3';
 import { installEmbedded, importBanks } from '../audio/import-banks.js';
 import { showSpecs } from './specs.js';
 import { COMPOUNDS } from '../physics/stint.js';
 import { STEP } from '../physics/engine.js';
-import { createRace } from './race.js?v=hybrid-r2';
-import { lapCount } from './timing.js';
-import { localPack, practicePack, cloneRaceModel } from './assets.js?v=hybrid-r2';
+import { createRace } from './race.js?v=hybrid-r3';
+import { lapCount } from './timing.js?v=hybrid-r3';
+import { localPack, practicePack, cloneRaceModel } from './assets.js?v=hybrid-r3';
 import { soundFrame, profile } from '../audio/telemetry.js?v=hybrid-r2';
 import { onboardPreview, previewLength, formulaPreview, formulaPreviewLength } from '../audio/onboard.js';
 import { createSound } from '../audio/output.js';
 import { createMonitor } from './performance.js';
-import { settings } from './settings.js?v=hybrid-r2';
-import { controls } from './controls.js';
+import { settings } from './settings.js?v=hybrid-r3';
+import { controls } from './controls.js?v=hybrid-r3';
 import { prepareGrid, gridMode, raceClass } from './grid.js';
 import { difficultyLevel } from './ai.js';
-import { eventMode, qualifyGrid, createChampionship, scoreRound, championshipStandings, nextRound } from './events.js?v=hybrid-r2';
+import { eventMode, qualifyGrid, createChampionship, scoreRound, championshipStandings, nextRound } from './events.js?v=hybrid-r3';
 import { mappedCircuits } from './mapped-data.js';
 
 const el = id => document.getElementById(id);
@@ -29,7 +29,7 @@ function fmt(seconds) {
 const titles = { 'Porsche-2024': 'Porsche 992 GT3 R • 2024', 'AMG-GT3': 'Mercedes-AMG GT3',
   'Porsche-992': 'Porsche 992 GT3 R', 'Formula-2020': 'Mercedes F1 • 2020' };
 let pack, models, race, view, paintMap, selected = 0, assist = true, cameraMode = 0, sourceFiles, currentCircuit = 'albert';
-let cameraNoticeUntil=0;
+let cameraNoticeUntil=0, lastHud=0;
 let compatibility2D = new URLSearchParams(location.search).get('render')==='2d';
 let mode = 'loading', countdown = 0, last = 0, accumulator = 0;
 
@@ -65,7 +65,7 @@ el('difficulty').onchange=()=>{
   difficulty=difficultyLevel(el('difficulty').value);
   try { localStorage.setItem('gt3-difficulty',difficulty); } catch {}
 };
-el('eventMode').onchange=()=>{chosenEvent=eventMode(el('eventMode').value);};
+el('eventMode').onchange=()=>{chosenEvent=eventMode(el('eventMode').value);el('garageMode').textContent={sprint:'QUICK RACE',qualifying:'QUALIFYING',championship:'CHAMPIONSHIP'}[chosenEvent];};
 
 try { chosenGrid = gridMode(localStorage.getItem('gt3-grid')); } catch { /* optional */ }
 el('classGrid').value = chosenGrid;
@@ -100,7 +100,7 @@ function resultTables() {
   });
   const { best, laps } = race.player.timing;
   laps.forEach((lap, index) => row(history, [String(index + 1), ...lap.sectors.map(fmt),
-    fmt(lap.time)], lap.time === best));
+    fmt(lap.time)+(lap.invalid?' • INVALID':'')], !lap.invalid&&lap.time === best));
 }
 function stopPreview() {
   if (!preview) return;
@@ -299,7 +299,7 @@ function start(single, event=single?'solo':'sprint') {
   el('exit').textContent=event==='championship'||event==='champQual'?'ออกจากแชมเปียนชิพ':'เลือกรถ';
   selectCar(0, single);
   race = createRace(pack.course, single ? 1 : models.length, models, single ? 1 : chosenLaps, options,
-    {difficulty,gridOrder:event==='qualified'||event==='championship'?qualifying?.order:undefined});
+    {difficulty,strictLimits:event==='qualifying'||event==='champQual',gridOrder:event==='qualified'||event==='championship'?qualifying?.order:undefined});
   race.session.assist = assist;
   race.physics.configure({abs:options.abs,tc:options.tc});
   lockSetup(true);
@@ -308,7 +308,9 @@ function start(single, event=single?'solo':'sprint') {
   el('garage').hidden = el('overlay').hidden = true;
   el('hud').hidden = false;
   countdown = 3;
+  input.reset();
   accumulator = 0;
+  lastHud = 0;
   last = performance.now();
   mode = 'driving';
   view.configure(monitor.configure(options.quality), sceneLight());
@@ -332,6 +334,12 @@ function pause(finish = false) {
   el('summary').textContent = finish ? 'เวลารวม  ' + fmt(race.player.finish) + '  •  รอบดีที่สุด  ' + lapStr(race.player.timing.best) :
     'ใช้ลูกศรหรือ WASD ขับรถ • C เปลี่ยนกล้อง • R คืนรถ • H เปิดหรือปิดตัวช่วย';
   if(finish && (activeEvent==='qualifying'||activeEvent==='champQual')){
+    if(race.player.timing.best===null){
+      qualifying=null;
+      el('result').textContent='QUALIFYING • INVALID';
+      el('summary').textContent='เวลารอบไม่ถูกต้อง • กดเริ่มใหม่เพื่อทำเวลา';
+      return;
+    }
     qualifying=qualifyGrid(pack.course,models,race.player.timing.best,difficulty,options.weather==='wet'?COMPOUNDS.wet.wet:1);
     el('result').textContent='QUALIFYING • P'+qualifying.position;
     const rows=el('classification');rows.replaceChildren();
@@ -387,6 +395,13 @@ function hud() {
   el('bestLap').textContent = lapStr(timing.best);
   el('lastLap').hidden = timing.last === null;
   el('lastLap').textContent = timing.last === null ? '' : 'รอบก่อน ' + fmt(timing.last);
+  const split=timing.sectors.at(-1);
+  el('sectorSplit').hidden=split===undefined;
+  if(split!==undefined)el('sectorSplit').textContent='S'+timing.sectors.length+'  '+fmt(split);
+  const limits=race.player.trackLimits;
+  el('lapValidity').hidden=!limits.invalid&&!limits.outside;
+  el('lapValidity').textContent=limits.invalid?'INVALID LAP':'TRACK LIMITS • '+limits.violations;
+
   el('rank').textContent = activeEvent==='qualifying'||activeEvent==='champQual'?'QUALI':solo ? 'SOLO' : 'P' + race.session.position + ' / ' + models.length;
   el('clock').textContent = fmt(race.session.time);
   el('cameraMode').hidden=performance.now()>cameraNoticeUntil;
@@ -452,7 +467,9 @@ function frame(now) {
         ].join('\n');
       }
     }
-    hud();
+    // 30 Hz is enough for instruments/minimap. Rendering and fixed-step
+    // physics retain their independent cadence. Always paint the finish.
+    if(now-lastHud>=1000/30||race.player.finish!==null){hud();lastHud=now;}
     if (race.player.finish !== null) pause(true);
   }
   requestAnimationFrame(frame);

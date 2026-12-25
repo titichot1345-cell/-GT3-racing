@@ -68,6 +68,20 @@ export function buildSurface(track) {
     }
     return reference === undefined ? hit : height ?? reference;
   }
+  sample.contact=(x,z,reference)=>{
+    const batch=cells.get(key(Math.floor(x/12),Math.floor(z/12)));
+    let kind,height;
+    if(batch)for(const e of batch){
+      const dx=x-e.ax,dz=z-e.az;
+      const u=dx*e.u+dz*e.v,v=dx*e.w+dz*e.t;
+      if(u<0||v<0||u+v>1)continue;
+      if(e.kind==='kerb')kind='kerb';
+      else if(kind!=='kerb'&&(!kind||e.kind==='road'||(kind==='grass'&&e.kind==='gravel')))kind=e.kind;
+      const h=e.y+u*e.dy+v*e.ey;
+      if(height===undefined||Math.abs(h-reference)<Math.abs(height-reference))height=h;
+    }
+    return {kind,height:height??reference};
+  };
   return sample;
 }
 
