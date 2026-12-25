@@ -304,6 +304,8 @@ try {
   await race.locator('#weather').selectOption('wet');
   await race.locator('#compound').selectOption('auto');
   await race.locator('#fuelLoad').selectOption('full');
+  assert.equal(await race.locator('#steeringMode').inputValue(),'standard');
+  await race.locator('#steeringMode').selectOption('smooth');
   await race.locator('#aeroSetup').selectOption('lowDrag');
   await race.locator('#brakeBias').selectOption('-3');
   await race.locator('#resetCarSetup').tap();
@@ -329,6 +331,7 @@ try {
   assert.equal(await race.locator('#tyreGrid>div').count(),4);
   assert.ok(await race.locator('#weather').isDisabled());
   assert.ok(await race.locator('#aeroSetup').isDisabled());
+  assert.ok(await race.locator('#steeringMode').isDisabled());
   assert.ok(await race.locator('#brakeBias').isDisabled());
   assert.match(await race.locator('#fuel').innerText(),/L/);
   console.log('PASS wet race setup, four-wheel tyre telemetry, fuel HUD and setup lock');
@@ -380,6 +383,8 @@ try {
   assert.equal(await race.locator('#weather').inputValue(),'wet');
   assert.equal(await race.locator('#fuelLoad').inputValue(),'full');
   assert.equal(await race.locator('#aeroSetup').inputValue(),'highDownforce');
+  assert.equal(await race.locator('#steeringMode').inputValue(),'smooth');
+  await race.locator('#steeringMode').selectOption('standard');
   assert.equal(await race.locator('#brakeBias').inputValue(),'3');
   await race.locator('#light').selectOption('overcast');
   await race.locator('#quality').selectOption('medium');
@@ -528,6 +533,7 @@ try {
   console.log('PASS Formula-only and mixed grids, four entries and setup persistence');
   await race.locator('#difficulty').selectOption('pro');
   await race.locator('#eventMode').selectOption('qualifying');
+  assert.equal(await race.locator('#garageMode').innerText(),'QUALIFYING');
   await race.locator('#start').tap();
   await race.waitForFunction(()=>document.querySelector('#rank').textContent==='QUALI');
   assert.match(await race.locator('#sessionType').innerText(),/QUALIFYING/);

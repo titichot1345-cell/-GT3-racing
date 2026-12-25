@@ -33,3 +33,21 @@ The physics lab remains available alongside the sprint. Three.js is bundled into
 - Still open: full four-wheel AI physics, real car data/license validation,
   calibrated engine recordings, more circuit-specific scenery and measured
   sustained hardware FPS. Keep the hybrid rendering direction.
+
+
+### V2 Hybrid R3 — handling, rules and responsiveness
+- Add gamepad input and an optional smooth steering response. Preserve the
+  original default and the existing simulation grip limits.
+- Validate qualifying laps using four wheel contacts and recovery state,
+  add split HUD and 10-lap selection; race-limit violations are warnings.
+- Improve Pro wet anticipation and rear-gap checks, combined surface lookup,
+  rank calculation and HUD update budget. No car-model or sound changes.
+- Open: full AI physics, circuit survey validation, real hardware FPS, and
+  more race procedures (pit/damage/flags/penalties).
+
+R3 local numerical QA: 164 unit tests passed. A 10-lap Club run with a mixed
+GT3/Formula four-car field completed all entries at 344.93 simulated seconds
+(player); 22.40 L remained, zero collision events, four non-penalized track-limit
+warnings. This is a numerical endurance run, not a physical device FPS test.
+Six strict assisted flying laps (GT3/Formula on three mapped circuits) all
+completed with zero invalid laps or collision events.

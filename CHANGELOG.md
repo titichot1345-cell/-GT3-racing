@@ -1,5 +1,7 @@
 # Unreleased • V2 core
 
+- Add selectable steering response, standard-mapped analog gamepad input, 10-lap option, actual event label, live sector split and qualifying track limits/invalid lap retry. Improve Pro wet braking and rear clearance, merge wheel surface/height lookup and cap HUD updates to 30 Hz while preserving physics/render rates. No vehicle-model or audio changes.
+
 - Add car-specific light signatures, exhaust/diffuser details and Formula body details; merge rigid untextured meshes without merging wheel pivots. Add bounded aero and brake balance settings, Pro traffic anticipation and passing commitment, AI pedal-state audio and 2D scenery colour variation. Default car setup and Normal/Rookie pace remain unchanged.
 
 - Restore Phase 12 perspective 3D road, car and barrier rendering, while replacing built-in off-track scenery with illustrated 2D billboards. Keep all V2 race features and explicit opt-in 2D compatibility mode.

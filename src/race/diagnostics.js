@@ -2,7 +2,7 @@
 export function capture(race, sample, input, hz, heap) {
   const s=race.physics.state;
   return {
-    time:race.session.time, fps:sample.fps, frameMs:sample.ms, hz, heap,
+    time:race.session.time, trackLimits:{...race.player.trackLimits}, fps:sample.fps, frameMs:sample.ms, hz, heap,
     speed:s.speed, rpm:s.rpm, gear:s.gear, input:{...input}, steer:s.steerAngle,
     yaw:s.yawRate, lateral:s.lateralAccel, longitudinal:s.longitudinalAccel,
     downforce:s.downforce, brakeBias:race.physics.car.brakeFrontFraction,

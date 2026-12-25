@@ -1,12 +1,12 @@
 import { addClubScenery } from './scenery.js?v=hybrid-r2';
 import { cartoonTrack } from './cartoon.js';
 import { splitTrack } from './detail.js';
-import { createAlbertTrack, createMappedTrack } from './albert.js?v=hybrid-r2';
+import { createAlbertTrack, createMappedTrack } from './albert.js?v=hybrid-r3';
 import { buildBarriers } from './barriers.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCourse, practiceCourse, racingLine } from './course.js';
-import { buildSurface } from './detail.js?v=hybrid-r2';
+import { buildSurface } from './detail.js?v=hybrid-r3';
 import { projectTrack } from './track-plan.js?v=hybrid-r2';
 import { createRaceCar, raceCarDesigns } from '../renderer/race-car.js?v=hybrid-r2';
 import { mappedCircuits } from './mapped-data.js';
@@ -58,6 +58,7 @@ export function practicePack(circuit = 'club') {
   for (let i = 1; i <= 3; i++) track.children[i].userData.surface = i === 1 ? 'road' : 'kerb';
   const sample = buildSurface(track);
   course.ground = (x, z, y) => y ?? sample(x, z) ?? 'grass';
+  course.ground.contact=(x,z,y)=>({kind:sample.contact(x,z,y).kind??'grass',height:y});
   const plan=projectTrack(track,course);
   addClubScenery(track,course);
   return { title: 'Club Circuit', course, track, fleet, plan, surface: (x, z) => sample(x, z) || 'grass' };
@@ -187,6 +188,7 @@ export async function localPack(files, circuit = 'imported') {
     for(let i=1;i<=3;i++)club.children[i].userData.surface=i===1?'road':'kerb';
     const sample=buildSurface(club);
     course.ground=(x,z,y)=>y??sample(x,z)??'grass';
+    course.ground.contact=(x,z,y)=>({kind:sample.contact(x,z,y).kind??'grass',height:y});
     const plan=projectTrack(club,course);
     addClubScenery(club,course);
     return {title:'Club Circuit',course,track:club,fleet,plan,surface:(x,z)=>sample(x,z)??'grass'};

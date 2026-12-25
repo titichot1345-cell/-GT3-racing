@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>GT3 Racing • Race Setup</title>
-  <link rel="stylesheet" href="race.css?v=hybrid-r2">
+  <link rel="stylesheet" href="race.css?v=hybrid-r3">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
 </head>
 <body>
@@ -21,14 +21,14 @@
     </header>
     <div id="preRace">
     <div id="venue">
-      <div class="sessionTag">SPRINT RACE</div>
+      <div class="sessionTag" id="garageMode">QUICK RACE</div>
       <h1 id="name"></h1><div id="details"></div>
       <div class="raceFields">
       <div id="trackSetup"><label for="trackChoice">สนาม</label>
-        <select id="trackChoice"><option value="albert">Albert Park 2D · 5.278 กม.</option><option value="monza">Monza 2D · 5.793 กม.</option><option value="silverstone">Silverstone 2D · 5.891 กม.</option><option value="imported" hidden>สนาม 2D จากไฟล์</option><option value="club">Club Circuit 2D</option></select>
+        <select id="trackChoice"><option value="albert">Albert Park · 5.278 กม.</option><option value="monza">Monza · 5.793 กม.</option><option value="silverstone">Silverstone · 5.891 กม.</option><option value="imported" hidden>สนามจากไฟล์</option><option value="club">Club Circuit</option></select>
       </div>
       <div id="raceSetup"><label for="laps">จำนวนรอบ</label>
-        <select id="laps"><option value="1">1 รอบ</option><option value="3">3 รอบ</option><option value="5">5 รอบ</option></select>
+        <select id="laps"><option value="1">1 รอบ</option><option value="3">3 รอบ</option><option value="5">5 รอบ</option><option value="10">10 รอบ</option></select>
       </div>
       <div id="gridSetup"><label for="classGrid">คู่แข่ง</label>
         <select id="classGrid"><option value="class">คลาสเดียวกัน</option><option value="mixed">รวมคลาส</option></select>
@@ -71,6 +71,8 @@
       <div class="lapClock"><span>รอบนี้</span><b id="lapClock">—</b></div>
       <div class="lapClock"><span>ดีที่สุด</span><b id="bestLap">—</b></div>
       <div id="lastLap" hidden></div>
+      <div id="sectorSplit" hidden></div>
+      <div id="lapValidity" hidden role="status"></div>
     </div>
     <nav>
       <button id="assist" aria-pressed="true">ช่วยขับ</button>
@@ -161,6 +163,7 @@
         <div class="bar"><label for="fuelLoad">น้ำมันเริ่มต้น</label><select id="fuelLoad"><option value="auto">ตามระยะการแข่งขัน</option><option value="light">เบา • 12 ลิตร</option><option value="full">เต็มถัง</option></select></div>
         <div class="bar"><label for="aeroSetup">แรงกดอากาศ</label><select id="aeroSetup"><option value="balanced">สมดุล</option><option value="lowDrag">ทางตรง • แรงต้านต่ำ</option><option value="highDownforce">ทางโค้ง • แรงกดสูง</option></select></div>
         <div class="bar"><label for="brakeBias">สมดุลเบรกหน้า</label><select id="brakeBias"><option value="-3">ลด 3 จุดเปอร์เซ็นต์</option><option value="0">ตามค่าประจำรุ่น</option><option value="3">เพิ่ม 3 จุดเปอร์เซ็นต์</option></select></div>
+        <div class="bar"><label for="steeringMode">การตอบสนองพวงมาลัย</label><select id="steeringMode"><option value="standard">มาตรฐานเดิม</option><option value="smooth">นุ่ม ลดการเลี้ยวแรงที่ความเร็วสูง</option><option value="direct">ไว</option></select></div>
         <button type="button" id="resetCarSetup">คืนค่าแรงกดและเบรกเดิม</button>
         <p id="stintHelp">เลือกก่อนเริ่มแข่ง • ไม่บังคับเข้าพิต</p>
       </fieldset>
@@ -197,7 +200,7 @@
       <footer id="audioStatus">เสียงเริ่มเมื่อกดลองเสียงหรือเริ่มแข่ง</footer>
     </form>
   </dialog>
-  <script type="module" src="src/race/main.js?v=hybrid-r2"></script>
+  <script type="module" src="src/race/main.js?v=hybrid-r3"></script>
 </body>
 </html>
 
