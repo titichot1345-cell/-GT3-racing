@@ -7,7 +7,7 @@ import { COMPOUNDS } from '../physics/stint.js';
 import { STEP } from '../physics/engine.js';
 import { createRace } from './race.js?v=hybrid-r3';
 import { lapCount } from './timing.js?v=hybrid-r3';
-import { localPack, practicePack, cloneRaceModel } from './assets.js?v=hybrid-r3';
+import { localPack, practicePack, cloneRaceModel } from './assets.js?v=hybrid-r4';
 import { soundFrame, profile } from '../audio/telemetry.js?v=hybrid-r2';
 import { onboardPreview, previewLength, formulaPreview, formulaPreviewLength } from '../audio/onboard.js';
 import { createSound } from '../audio/output.js';
@@ -246,10 +246,10 @@ async function load(files, circuit = files ? 'imported' : 'albert', keepSelectio
     pack.grid = prepareGrid(pack.fleet, cloneRaceModel);
     pack.renderFleet = pack.grid.renderFleet;
     sourceFiles=files;
-    currentCircuit=circuit;
-    el('trackChoice').querySelector('[value="imported"]').hidden=!files;
-    el('trackChoice').value=circuit;
-    el('trackChoice').querySelector('[value="imported"]').textContent='สนามจากไฟล์';
+    currentCircuit=circuit==='imported'&&!next.importedAvailable?'albert':circuit;
+    el('trackChoice').querySelector('[value="imported"]').hidden=!next.importedAvailable;
+    el('trackChoice').value=currentCircuit;
+    el('trackChoice').querySelector('[value="imported"]').textContent=next.importedAvailable&&currentCircuit==='imported'?next.title:'สนามจากไฟล์';
     el('world').hidden = compatibility2D;
     el('plan').hidden = !compatibility2D;
     cameraMode = 0;
@@ -496,6 +496,48 @@ el('files').onchange = async e => {
   e.target.value = '';
 };
 el('trackChoice').onchange=()=>load(sourceFiles,el('trackChoice').value);
+// Optional owner-supplied downloads: no heavy model download at startup.
+// Import one selected model plus the optional circuit, preserving built-ins.
+let publishedManifest;
+async function fetchAsset(path, parts) {
+  if(typeof path!=='string'||!/^assets\/[A-Za-z0-9_.-]+$/.test(path))throw new Error('Invalid asset path');
+  const paths=parts??[path];
+  if(!Array.isArray(paths)||!paths.length||paths.length>8||!paths.every(p=>/^assets\/(?:parts\/)?[A-Za-z0-9_.-]+$/.test(p)))throw new Error('Invalid asset parts');
+  const buffers=await Promise.all(paths.map(async p=>{const response=await fetch(p);if(!response.ok)throw new Error('โหลดไฟล์ไม่สำเร็จ '+p.split('/').pop());return response.arrayBuffer();}));
+  return new File(buffers,path.split('/').pop());
+}
+async function loadPublishedManifest(){
+  try {
+    const res=await fetch('assets/manifest.json');
+    if(!res.ok)return;
+    const manifest=await res.json();
+    publishedManifest=manifest;
+    for(const car of manifest.cars??[]){
+      const option=document.createElement('option');option.value=car.path;option.textContent=car.name;el('publishedCar').append(option);
+    }
+    el('publishedAssets').hidden=false;
+    el('publishedSpa').disabled=!manifest.track;
+    if(manifest.audio){
+      const result=await importBanks([await fetchAsset(manifest.audio)],sound,bankCounts);
+      el('bankStatus').textContent=result.message;
+      if(result.installed&&mode==='garage')updateRecordingIndicator();
+    }
+  }catch(error){console.warn('Optional asset pack:',error.message);}
+}
+el('loadPublished').onclick=async()=>{
+  if(!publishedManifest||mode!=='garage')return;
+  const button=el('loadPublished'),status=el('publishedStatus'),car=el('publishedCar').value;
+  const track=el('publishedSpa').checked?publishedManifest.track:null;
+  button.disabled=true;status.textContent='กำลังดาวน์โหลดไฟล์ 3D…';
+  try{
+    const files=await Promise.all([car,track].filter(Boolean).map(path=>fetchAsset(path,publishedManifest.cars?.find(c=>c.path===path)?.parts)));
+    const target=track?'imported':currentCircuit==='imported'?'albert':currentCircuit;
+    el('panel').close();
+    const ok=await load(files.length?files:undefined,target,car?12:0);
+    status.textContent=ok?'โหลดเรียบร้อย':'โหลดไม่สำเร็จ';
+  }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
+};
+
 el('specs').onclick = () => showSpecs(race.physics.car, el('model').textContent);
 el('next').onclick = () => selectCar(1);
 el('prev').onclick = () => selectCar(-1);
@@ -568,4 +610,5 @@ if (embedded) {
   embedded = null;
   delete window.GT3_MODELS;
 } else load();
+loadPublishedManifest();
 requestAnimationFrame(frame);
