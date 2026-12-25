@@ -1,9 +1,10 @@
+import { tunedSpec } from './car-setup.js?v=hybrid-r2';
 import { averageGrip, COMPOUNDS } from '../physics/stint.js';
 import { createPhysics, CAR, STEP } from '../physics/engine.js';
 import { vehicleFor } from '../physics/vehicles.js';
 import { angle, clamp } from './course.js';
 import { roadContact } from './road-contact.js';
-import { driveRival, separateRivals, difficultyLevel } from './ai.js';
+import { driveRival, separateRivals, difficultyLevel } from './ai.js?v=hybrid-r2';
 import { lapCount, newTiming, recordCrossings, orderedCars, trackGap } from './timing.js';
 
 function assistedInput(course, player, state, input, cars) {
@@ -39,6 +40,7 @@ export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions
   const difficulty=difficultyLevel(raceOptions.difficulty);
   const order=Array.isArray(raceOptions.gridOrder)&&raceOptions.gridOrder.length===count&&new Set(raceOptions.gridOrder).size===count&&raceOptions.gridOrder.every(n=>Number.isInteger(n)&&n>=0&&n<count)?raceOptions.gridOrder:null;
   const specs = Array.from({ length: count }, (_, i) => vehicleFor(fleet[i]?.title));
+  specs[0]=tunedSpec(specs[0],stintOptions?.carSetup);
   const physics = createPhysics(specs[0], stintOptions && {...stintOptions, distance: course.length * totalLaps}, { raceHandling: true }), state = physics.state;
   const cars = Array.from({ length: count }, (_, i) => ({
     spec: specs[i], speedAt: specs[i] === CAR ? course.speedAt : course.speedPlan(specs[i]),

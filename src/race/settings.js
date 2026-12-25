@@ -1,3 +1,4 @@
+import { normalizeSetup } from './car-setup.js?v=hybrid-r2';
 import { defaults } from '../audio/telemetry.js';
 import { lighting } from './lighting.js';
 import { presets } from './performance.js';
@@ -12,7 +13,7 @@ export function settings(onChange, sound) {
     weather: saved?.weather === "wet" ? "wet" : "dry",
     compound: ["auto","slick","wet"].includes(saved?.compound) ? saved.compound : "auto",
     fuel: ["auto","light","full"].includes(saved?.fuel) ? saved.fuel : "auto",
-    stats: saved?.stats === true, abs: saved?.abs !== false, tc: saved?.tc !== false };
+    carSetup:normalizeSetup(saved?.carSetup), stats: saved?.stats === true, abs: saved?.abs !== false, tc: saved?.tc !== false };
   function update(changed) {
     try { localStorage.setItem('gt3-6', JSON.stringify(value)); } catch { /* optional */ }
     el('metrics').hidden = !value.stats;
@@ -47,6 +48,19 @@ export function settings(onChange, sound) {
     el(id).value = value[key];
     el(id).onchange = e => { value[key] = e.target.value; update(true); };
   }
+  for(const [id,key] of [['aeroSetup','aero'],['brakeBias','brakeBias']]){
+    el(id).value=String(value.carSetup[key]);
+    el(id).onchange=e=>{
+      value.carSetup=normalizeSetup({...value.carSetup,[key]:e.target.value});
+      update(false);
+    };
+  }
+  el('resetCarSetup').onclick=()=>{
+    value.carSetup=normalizeSetup();
+    el('aeroSetup').value=value.carSetup.aero;
+    el('brakeBias').value=String(value.carSetup.brakeBias);
+    update(false);
+  };
   el('stats').checked = value.stats;
   el('metrics').hidden = !value.stats;
   el('stats').onchange = e => {

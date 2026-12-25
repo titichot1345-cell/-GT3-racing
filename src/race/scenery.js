@@ -21,6 +21,10 @@ function illustration(kind) {
       ellipse(x,y,rx,ry,'#328454');
     ellipse(204,92,100,63,'#64b34e');ellipse(106,173,60,55,'#72bd53');
     ellipse(309,183,84,64,'#4eaa4e');ellipse(355,132,47,51,'#5ba94f');
+    // Painted branch/leaf clusters on the cutout, not new 3D geometry.
+    ellipse(157,208,39,26,'#4c9d48');ellipse(238,147,55,27,'#7fc05a');
+    ellipse(345,244,48,29,'#267649');ellipse(218,299,60,29,'#2b7548');
+    rect(250,392,6,120,'#b58b5f');
   } else if(kind==='garage'){
     rect(8,65,496,447,'#daddd6');rect(0,40,512,44,'#41596e');
     rect(16,87,480,45,'#345676');rect(37,145,438,78,'#4c8db1');
@@ -34,6 +38,7 @@ function illustration(kind) {
       for(let x=27;x<485;x+=26)rect(x,y,3,42,'#9abde0');}
     for(const x of [8,250,492])rect(x,85,12,427,'#ced6d2');
     rect(0,469,512,43,'#556a79');
+    for(let x=21;x<485;x+=37)rect(x,478,23,3,'#d4e0dc');
   } else {
     rect(12,18,488,494,'#8299aa');rect(12,18,488,18,'#62798a');
     for(let y=57;y<490;y+=47)for(let x=29;x<480;x+=65)
@@ -75,6 +80,10 @@ export function addSceneryCards(track,cards) {
     batch.forEach(({x,y,z,w,h},i)=>{
       matrix.makeScale(w,h,1);matrix.setPosition(x,y+h/2,z);
       mesh.setMatrixAt(i,matrix);maxWidth=Math.max(maxWidth,w);
+      if(kind==='tree'){
+        const shade=.78+.22*(Math.sin(x*.13+z*.17)*.5+.5);
+        mesh.setColorAt(i,new THREE.Color(shade,shade,.94*shade));
+      }
     });
     mesh.computeBoundingSphere();mesh.boundingSphere.radius+=maxWidth/2;
     track.add(mesh);

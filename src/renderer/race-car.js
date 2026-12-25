@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import { vehicleFor, isFormula } from '../physics/vehicles.js';
 
@@ -68,6 +69,35 @@ function quad(parent,m,vertices){
   g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();return mesh(parent,g,m);
 }
 
+// Merge only rigid, untextured details; the body and each independent
+// wheel pivot/roll remain animatable, and paint material identity survives.
+function batchRigid(group){
+  const byMaterial=new Map();
+  for(const item of group.children){
+    if(!item.isMesh||item.material.map)continue;
+    if(!byMaterial.has(item.material))byMaterial.set(item.material,[]);
+    byMaterial.get(item.material).push(item);
+  }
+  for(const [material,items] of byMaterial){
+    if(items.length<2)continue;
+    const geometries=items.map(item=>{
+      item.updateMatrix();
+      const geo=item.geometry.clone().applyMatrix4(item.matrix);
+      for(const name of Object.keys(geo.attributes))if(name!=='position'&&name!=='normal')geo.deleteAttribute(name);
+      if(!geo.index)geo.setIndex(Array.from({length:geo.attributes.position.count},(_,i)=>i));
+      return geo;
+    });
+    const merged=mergeGeometries(geometries);
+    for(const g of geometries)g.dispose();
+    if(!merged)continue;
+    for(const item of items){group.remove(item);item.geometry.dispose();}
+    merged.computeBoundingSphere();
+    const combined=new THREE.Mesh(merged,material);
+    combined.name='batched-'+material.name;
+    group.add(combined);
+  }
+}
+
 export function createRaceCar(design){
   const spec=vehicleFor(design.title),car=new THREE.Group(),body=new THREE.Group(),frame=new THREE.Group();
   body.position.y=spec.suspension.cgHeight;frame.position.y=-body.position.y;body.add(frame);car.add(body);
@@ -76,6 +106,8 @@ export function createRaceCar(design){
   const rim=material('rim',0xc2ccd4,.29,.70),rotor=material('rotor',0x59636c,.5,.5);
   const head=new THREE.MeshBasicMaterial({color:0xe6faff}),tail=new THREE.MeshBasicMaterial({color:0xff3140});
   const accent=material('accent',0xf3f2e4,.33,.13);
+  const metal=material('exhaust',0x9ba4ab,.29,.6);
+  const lens=material('lamp-housing',0x351e24,.28,.15);
   const L=design.length,W=design.width/2,F=spec.wheelbase*spec.rearLoadFraction,R=spec.wheelbase-F,r=spec.wheelRadius;
   if(design.formula){
     bodyShell(frame,[[-L/2,.18,.17,.31],[-F-.19,.22,.16,.43],[-F+.39,.37,.16,.54],[-.58,.55,.15,.63],[.25,W*.7,.14,.55],[R-.28,.47,.16,.48],[L/2-.19,.25,.17,.36]],paint);
@@ -97,6 +129,15 @@ export function createRaceCar(design){
     }
     box(frame,paint,0,design.wing,L/2-.23,W*1.88,.075,.42);
     box(frame,tail,0,.34,L/2-.15,.17,.10,.025);
+    // Each Formula silhouette keeps its open wheels, adds a distinct
+    // sidepod inlet and second front-wing element.
+    for(const side of [-1,1]){
+      box(frame,carbon,side*W*.57,.40,-.27,.15,.13,.39+design.style*.19);
+      box(frame,paint,side*W*.64,.28,-L/2+.36,W*.55,.045,.19+design.style*.13).rotation.z=side*.06;
+      box(frame,carbon,side*W*.88,.31,-L/2+.25,.045,.25,.42);
+    }
+    box(frame,accent,0,.67,-.23,.08,.025,.27);
+
   }else{
     const front=-L/2,rear=L/2,arch=r+.07, nose=design.nose, style=design.style;
     const frontWidth=W*(.55+nose*.37), hood=.60+style*.17, rearWidth=W*(.77+style*.16);
@@ -120,7 +161,25 @@ export function createRaceCar(design){
         [side*W*.54,hood+.045,front+.62+style*.13],
         [side*W*.56,hood+.063,front+1.10],
         [side*W*.39,hood+.064,front+1.13]]);
-      box(frame,tail,side*W*.64,.56,rear-.014,.48,.075,.045);
+      // Distinct rear light signatures and recessed housings.
+      const signature=Math.max(0,raceCarDesigns.indexOf(design))%3;
+      const lampY=.46+style*.12, lampX=side*W*.63;
+      box(frame,lens,lampX,lampY,rear+.008,W*.50,.108,.036);
+      if(signature===0){
+        box(frame,tail,lampX,lampY+.018,rear+.031,W*.43,.034,.017);
+        box(frame,tail,lampX,lampY-.023,rear+.031,W*.33,.025,.017);
+      }else if(signature===1){
+        for(let k=0;k<3;k++)box(frame,tail,lampX+side*(k-1)*W*.115,lampY,rear+.031,W*.083,.067,.017);
+      }else{
+        box(frame,tail,lampX,lampY,rear+.031,W*.42,.049,.017).rotation.z=side*.12;
+      }
+      // Dark diffuser, exposed rim of exhaust and brake cooling inlets.
+      for(let k=0;k<3;k++)box(frame,carbon,side*(.16+k*.22),.16,rear-.075,.035,.18,.28);
+      const exhaust=mesh(frame,new THREE.TorusGeometry(.065,.013,6,16),metal,side*W*(.27+style*.35),.30,rear+.033);
+      exhaust.rotation.z=side*.08;
+      mesh(frame,new THREE.CircleGeometry(.055,16),black,exhaust.position.x,.30,rear+.025);
+      for(let k=0;k<3;k++)box(frame,carbon,side*W*.78,.28+k*.035,front+.115,.17,.016,.18);
+
       box(frame,carbon,side*W*.9,.25,0,.11,.13,2.23);
       box(frame,carbon,side*W*.52,.48,front+.025,.31,.20,.05);
       box(frame,carbon,side*W*.57,design.wing-.18,rear-.35,.055,.37,.16);
@@ -153,7 +212,9 @@ export function createRaceCar(design){
     const edge=side*(w/2+.012);
     mesh(roll,new THREE.TorusGeometry(r*.67,.018,6,28).rotateY(Math.PI/2),rim,edge,0,0);
     for(let j=0;j<5;j++)box(roll,rim,edge,0,0,.022,r*1.22,.034).rotation.x=j*Math.PI/5;
+    batchRigid(roll);
     pivot.add(roll);car.add(pivot);wheelVisuals[id]={pivot,roll};
   }
+  batchRigid(frame);
   return {car,body,wheelVisuals,title:design.title,design};
 }
