@@ -4,7 +4,7 @@ import { angle, clamp, createCourse } from './course.js';
 import { albertCoordinates } from './albert-data.js';
 import { mappedCircuits } from './mapped-data.js';
 import { buildBarriers } from './barriers.js';
-import { buildSurface, splitTrack } from './detail.js';
+import { buildSurface, splitTrack } from './detail.js?v=hybrid-r3';
 
 export const ALBERT_LENGTH = 5278;
 export const ALBERT_TURNS = 14;

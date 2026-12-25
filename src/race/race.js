@@ -1,11 +1,13 @@
+import { createTrackLimits,updateTrackLimits,resetLapLimits } from './rules.js?v=hybrid-r3';
+import { steeringMode,steeringCommand,steeringTau } from './steering.js?v=hybrid-r3';
 import { tunedSpec } from './car-setup.js?v=hybrid-r2';
 import { averageGrip, COMPOUNDS } from '../physics/stint.js';
 import { createPhysics, CAR, STEP } from '../physics/engine.js';
 import { vehicleFor } from '../physics/vehicles.js';
 import { angle, clamp } from './course.js';
-import { roadContact } from './road-contact.js';
-import { driveRival, separateRivals, difficultyLevel } from './ai.js?v=hybrid-r2';
-import { lapCount, newTiming, recordCrossings, orderedCars, trackGap } from './timing.js';
+import { roadContact } from './road-contact.js?v=hybrid-r3';
+import { driveRival, separateRivals, difficultyLevel } from './ai.js?v=hybrid-r3';
+import { lapCount, newTiming, recordCrossings, orderedCars, positionOf, trackGap } from './timing.js?v=hybrid-r3';
 
 function assistedInput(course, player, state, input, cars) {
   const spec = player.spec;
@@ -48,6 +50,9 @@ export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions
     speed: 0, finish: null, spin: 0, timing: newTiming()
   }));
   const player = cars[0], rivals = cars.slice(1);
+  player.trackLimits=createTrackLimits(raceOptions.strictLimits===true);
+  const steering=steeringMode(stintOptions?.steering);
+
   const session = { time: 0, position: order?order.indexOf(0)+1:count, difficulty, totalLaps, contacts: 0, flash: 0, assist: true };
   const command={throttle:0,brake:0,steer:0};
   function place() {
@@ -72,8 +77,9 @@ export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions
     input=input??{};
     // Smooth digital pedal and steering commands independently at 120 Hz.
     for(const key of ['throttle','brake','steer']){
-      const tau=key==='throttle'?.095:key==='brake'?.055:.075;
-      command[key]+=(clamp(input[key]??0,key==='steer'?-1:0,1)-command[key])*(1-Math.exp(-STEP/tau));
+      const tau=key==='throttle'?.095:key==='brake'?.055:steeringTau(steering);
+      const raw=key==='steer'?steeringCommand(input[key]??0,state.speed,steering):input[key]??0;
+      command[key]+=(clamp(raw,key==='steer'?-1:0,1)-command[key])*(1-Math.exp(-STEP/tau));
       if(Math.abs(command[key])<.012&&Math.abs(input[key]??0)<.012)command[key]=0;
     }
     input={...command,throttle:input.brake>0?0:command.throttle};
@@ -158,11 +164,14 @@ export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions
     const sn=Math.sin(state.heading), cs=Math.cos(state.heading);
     state.longitudinalSpeed=sn*state.vx-cs*state.vz;
     state.lateralSpeed=cs*state.vx+sn*state.vz;
+    updateTrackLimits(player.trackLimits,state.wheels,player.timing.lapStart!==null,STEP);
+    const oldLaps=player.timing.laps.length;
     for (let i = 0; i < cars.length; i++) {
       recordCrossings(cars[i], previous[i], session.time, course.length, totalLaps, STEP);
     }
+    if(player.timing.laps.length!==oldLaps&&player.finish===null)resetLapLimits(player.trackLimits);
     if (player.finish !== null) session.time = player.finish;
-    session.position = orderedCars(cars).indexOf(player) + 1;
+    session.position = positionOf(cars,player);
   }
   function completeRivals() {
     // Championship classification continues remaining AI after the player's
@@ -182,5 +191,9 @@ export function createRace(course, count = 4, fleet = [], laps = 1, stintOptions
     }
     session.position=orderedCars(cars).indexOf(player)+1;
   }
-  return { physics, session, player, cars, tick, recover: place, completeRivals, standings: () => orderedCars(cars) };
+  function recover(){
+    if(player.trackLimits.strict&&player.timing.lapStart!==null)player.trackLimits.invalid=true;
+    place();
+  }
+  return { physics, session, player, cars, tick, recover, completeRivals, standings: () => orderedCars(cars) };
 }

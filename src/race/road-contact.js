@@ -23,10 +23,15 @@ export function roadContact(course, state, driver) {
   const wheels=state.wheels.map(w=>{
     const dx=sn*w.longitudinal+cs*w.lateral,dz=-cs*w.longitudinal+sn*w.lateral;
     const x=state.x+dx,z=state.z+dz,ref=h+dx*gx+dz*gz;
-    const kind=course.ground?.(x,z)??(Math.abs(driver.offset)<center.width?'road':'grass');
+    const hit=course.ground?.contact?.(x,z,ref);
+    let kind=hit?hit.kind:course.ground?.(x,z);
+    if(!kind){
+      const local=course.project(x,z,driver.distance);
+      kind=Math.abs(local.offset)<course.at(local.distance).width?'road':'grass';
+    }
     const material=surfaces[kind]??surfaces.road;
     const rough=material.roughness*(.55*Math.sin(x*3.7+z*2.2)+.45*Math.sin(x*8.3-z*5.1));
-    const height=clamp(ground(x,z,ref)-ref,-.065,.065)+rough;
+    const height=clamp((hit?hit.height:ground(x,z,ref))-ref,-.065,.065)+rough;
     return {kind, height, grip:material.grip, rolling:material.rolling};
   });
   return {gx,gz,wheels};

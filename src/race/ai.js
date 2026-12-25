@@ -39,6 +39,14 @@ export function driveRival(course, car, cars, index, weatherGrip, step, difficul
   const preview = 5 + .12 * speed;
   let target = Math.min(car.speedAt(car.distance), car.speedAt(car.distance + preview)) *
     rivalPace(index,difficulty) * Math.sqrt(weatherGrip);
+  if(pro&&weatherGrip<.99){
+    const pace=rivalPace(index,difficulty)*Math.sqrt(weatherGrip);
+    // Earlier braking on wet approaches instead of dry-limit speed clipping.
+    for(const distance of [12,30,55]){
+      const corner=car.speedAt(car.distance+preview+distance)*pace;
+      target=Math.min(target,Math.sqrt(corner**2+2*.75*braking*distance));
+    }
+  }
   let ahead, aheadGap = 18 + speed * (pro ? .75 : .55);
   // Find a slower or blocking car on our current/intended path; don't move
   // into another driver's lane unless there is room both ahead and behind.
@@ -54,7 +62,8 @@ export function driveRival(course, car, cars, index, weatherGrip, step, difficul
   const clear = offset => cars.every(other => {
     if (other === car) return true;
     const gap = trackGap(other.distance, car.distance, course.length);
-    return gap < -8 || gap > 14 + speed * .38 ||
+    const rear=pro?8+Math.max(0,other.speed-speed)*.75:8;
+    return gap < -rear || gap > 14 + speed * .38 ||
       Math.min(Math.abs(other.offset - offset), Math.abs(other.lane - offset)) >= 2.35;
   });
   if (ahead) {

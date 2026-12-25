@@ -1,7 +1,7 @@
-import { driveRival } from './ai.js?v=hybrid-r2';
+import { driveRival } from './ai.js?v=hybrid-r3';
 import { STEP } from '../physics/engine.js';
 import { vehicleFor } from '../physics/vehicles.js';
-import { newTiming, recordCrossings } from './timing.js';
+import { newTiming, recordCrossings } from './timing.js?v=hybrid-r3';
 
 export const eventMode=value=>['sprint','qualifying','championship'].includes(value)?value:'sprint';
 // AI qualifying runs the actual route-following controller over a flying lap,
