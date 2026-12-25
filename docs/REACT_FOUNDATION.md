@@ -82,3 +82,12 @@ src/app/
 - Added an isolated React presentation shell in `src/app/App.jsx`, `src/app/mount.jsx`, and `src/app/app.css`. It provides Garage, HUD, Settings, and Results navigation; HUD/Results read immutable telemetry snapshots only.
 - The React shell is source-only at this point: it is not yet referenced by either HTML entry point or the production build. React dependencies, JSX bundling, lockfile, and browser mounting tests remain blocked until npm registry access is restored.
 - Tests have been added but have not yet been executed in this environment.
+
+
+## Adapter hardening update
+
+- Telemetry snapshots now reject circular references, non-plain objects, and non-finite numeric values before publication.
+- Snapshot trees are deeply frozen after cloning; subscribers receive notifications only after a complete snapshot is ready.
+- Game command names are normalized, and unregister callbacks are idempotent and only remove the handler they registered.
+- Added regression coverage for these validation and lifecycle cases.
+- A local isolated Node.js run of the adapter test cases completed with **6 passed, 0 failed**. This is not a full repository test run; project dependencies, production build, and browser smoke tests remain unverified because npm registry access is unavailable.
