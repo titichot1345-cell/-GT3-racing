@@ -4,7 +4,7 @@ import './app.css';
 
 const screens = ['Garage', 'HUD', 'Settings', 'Results'];
 
-function readTelemetry() {
+function useTelemetrySnapshot() {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
@@ -56,7 +56,7 @@ function Results({ telemetry }) {
 
 export default function App() {
   const [activeScreen, setActiveScreen] = useState('Garage');
-  const telemetry = readTelemetry();
+  const telemetry = useTelemetrySnapshot();
 
   return <main className="gt-app">
     <header className="app-header">
