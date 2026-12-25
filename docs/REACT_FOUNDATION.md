@@ -76,18 +76,15 @@ src/app/
 - Added `src/app/adapters/telemetryStore.js`: immutable snapshot publication and subscription API.
 - Added `src/app/adapters/gameCommands.js`: explicit command registration and dispatch boundary.
 - Added `tests/app-adapters.test.js` for snapshot immutability, notifications, validation, and command dispatch.
-- Existing simulation systems and both HTML entry points are unchanged.
-- React/React DOM dependencies, JSX bundling, lockfile updates, and browser mounting tests are still pending. The React mount source now exists but is not wired into the build or HTML entry points. The execution environment could not reach the npm registry, so dependency metadata was not fabricated.
-
 - Added an isolated React presentation shell in `src/app/App.jsx`, `src/app/mount.jsx`, and `src/app/app.css`. It provides Garage, HUD, Settings, and Results navigation; HUD/Results read immutable telemetry snapshots only.
-- The React shell is source-only at this point: it is not yet referenced by either HTML entry point or the production build. React dependencies, JSX bundling, lockfile, and browser mounting tests remain blocked until npm registry access is restored.
-- Tests have been added but have not yet been executed in this environment.
+- The React shell remains source-only: it is not referenced by either HTML entry point or the production build. React dependencies, JSX bundling, lockfile, and browser mounting tests remain pending.
+- Existing simulation systems and both HTML entry points are unchanged.
+- npm registry access has not been verified as restored. No dependency metadata or lockfile has been fabricated.
 
+## Adapter hardening
 
-## Adapter hardening update
-
-- Telemetry snapshots now reject circular references, non-plain objects, and non-finite numeric values before publication.
-- Snapshot trees are deeply frozen after cloning; subscribers receive notifications only after a complete snapshot is ready.
+- Telemetry snapshots reject circular references, non-plain objects, non-finite numbers, symbol properties, non-enumerable properties, and accessor properties. Accessor getters are rejected without being invoked.
+- Snapshot trees are cloned and deeply frozen before subscribers are notified.
 - Game command names are normalized, and unregister callbacks are idempotent and only remove the handler they registered.
-- Added regression coverage for these validation and lifecycle cases.
-- A local isolated Node.js run of the adapter test cases completed with **6 passed, 0 failed**. This is not a full repository test run; project dependencies, production build, and browser smoke tests remain unverified because npm registry access is unavailable.
+- The isolated Node.js adapter suite now completes with **8 passed, 0 failed**. This is not a full repository test run; project dependencies, production build, and browser smoke tests remain unverified.
+- Physics, AI, renderer, input, and existing HTML entry points were not changed.
