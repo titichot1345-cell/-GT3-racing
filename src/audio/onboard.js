@@ -40,7 +40,7 @@ export function decodeOnboard(raw) {
     if (hybrid && (name === 'drive' || name === 'coast') &&
         (groups[name].length < 2 || groups[name].some((c,i,l) => i && c.rpm === l[i-1].rpm))) fail();
   }
-  return { rate: raw.rate, profile: raw.profile, groups };
+  return { rate: raw.rate, profile: raw.profile, groups, ...(raw.nativePlayback===true?{nativePlayback:true}:{}) };
 }
 
 // Map the simulator's common shift point to the recorded pull. Do not
@@ -62,7 +62,7 @@ export function recordedVoice(pack, rate, index) {
     if (weight <= 0) return;
     let slot = slots.find(s => s.clip === clip);
     if (!slot) {
-      slot = { clip, weight: 0, target: 0 };
+      slot = { clip, weight: 0, target: 0, cursor: 0 };
       slots.push(slot);
     }
     slot.target += weight;
@@ -98,6 +98,7 @@ export function recordedVoice(pack, rate, index) {
           event = pack.groups[(up ? 'up' : 'down') + next.gear][0].data;
           step = pack.rate / rate * Math.min(1.04, Math.max(.74, (up ? rpm : targetRPM) / (up ? 8840 : 8050)));
         }
+        if(pack.nativePlayback)step=pack.rate/rate;
         cursor = 0;
         attack = 0;
       }
@@ -135,7 +136,7 @@ export function recordedVoice(pack, rate, index) {
         if (s.weight < .0001) continue;
         const data = s.clip.data;
         const t = phase / s.clip.cycles;
-        const x = (t - Math.floor(t)) * data.length;
+        const x = pack.nativePlayback ? (s.cursor = (s.cursor + pack.rate/rate) % data.length) : (t - Math.floor(t)) * data.length;
         const j = Math.floor(x), next = j + 1 === data.length ? 0 : j + 1;
         sample += (data[j] + (data[next] - data[j]) * (x - j)) * s.weight;
       }
