@@ -77,5 +77,8 @@ src/app/
 - Added `src/app/adapters/gameCommands.js`: explicit command registration and dispatch boundary.
 - Added `tests/app-adapters.test.js` for snapshot immutability, notifications, validation, and command dispatch.
 - Existing simulation systems and both HTML entry points are unchanged.
-- React/React DOM, JSX bundling, React mount point, and lockfile updates are still pending. The execution environment could not reach the npm registry, so dependency metadata was not fabricated.
+- React/React DOM dependencies, JSX bundling, lockfile updates, and browser mounting tests are still pending. The React mount source now exists but is not wired into the build or HTML entry points. The execution environment could not reach the npm registry, so dependency metadata was not fabricated.
+
+- Added an isolated React presentation shell in `src/app/App.jsx`, `src/app/mount.jsx`, and `src/app/app.css`. It provides Garage, HUD, Settings, and Results navigation; HUD/Results read immutable telemetry snapshots only.
+- The React shell is source-only at this point: it is not yet referenced by either HTML entry point or the production build. React dependencies, JSX bundling, lockfile, and browser mounting tests remain blocked until npm registry access is restored.
 - Tests have been added but have not yet been executed in this environment.
