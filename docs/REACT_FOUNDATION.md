@@ -72,4 +72,10 @@ src/app/
 
 ## Current status
 
-Planning and repository-boundary review completed. The branch is created. Runtime dependencies, source files, lockfile, and tests have not yet been changed. The next implementation step requires generating the dependency lockfile with npm so dependency integrity remains reproducible.
+- Planning and repository-boundary review completed.
+- Added `src/app/adapters/telemetryStore.js`: immutable snapshot publication and subscription API.
+- Added `src/app/adapters/gameCommands.js`: explicit command registration and dispatch boundary.
+- Added `tests/app-adapters.test.js` for snapshot immutability, notifications, validation, and command dispatch.
+- Existing simulation systems and both HTML entry points are unchanged.
+- React/React DOM, JSX bundling, React mount point, and lockfile updates are still pending. The execution environment could not reach the npm registry, so dependency metadata was not fabricated.
+- Tests have been added but have not yet been executed in this environment.
