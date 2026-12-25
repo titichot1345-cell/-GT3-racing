@@ -34,8 +34,11 @@ export function soundFrame(race, pack, models, mix = defaults, far = false) {
     const x = p.x - s.x, z = p.z - s.z;
     const approaching = ((s.vx - Math.sin(p.heading) * other.speed) * x +
       (s.vz + Math.cos(p.heading) * other.speed) * z) / Math.max(1, Math.hypot(x, z));
-    voices.push(spatialVoice(profile(models[i].title), other.speed,
-      x * sn - z * cs, x * cs + z * sn, approaching, other.spec));
+    const voice=spatialVoice(profile(models[i].title), other.speed,
+      x * sn - z * cs, x * cs + z * sn, approaching, other.spec);
+    // Drive existing audio layers by the actual controller's pedal state.
+    if(Number.isFinite(other.throttle))voice.load=unit(.12+.82*other.throttle-.10*(other.brake??0));
+    voices.push(voice);
   }
   for (let i = 0; i < voices.length; i++) {
     const voice = voices[i], car = race.cars[i].spec;
@@ -53,7 +56,8 @@ export function soundFrame(race, pack, models, mix = defaults, far = false) {
     const z = s.z - cs * w.longitudinal + sn * w.lateral;
     // Include the outer shoulder of the tyre where it first crosses a kerb.
     const edge = Math.sign(w.lateral) * .155;
-    const material = pack.surface?.(x + cs * edge, z + sn * edge);
+    const shoulder = pack.surface?.(x + cs * edge, z + sn * edge);
+    const material = w.surfaceKind && w.surfaceKind!=='road' ? w.surfaceKind : shoulder;
     if (material === 'kerb') kerb = moving;
     if (material === 'gravel') gravel = moving;
     if (material === 'grass') grass = moving;

@@ -1,4 +1,4 @@
-import { addSceneryCards } from './scenery.js?v=hybrid-r1';
+import { addSceneryCards } from './scenery.js?v=hybrid-r2';
 import * as THREE from 'three';
 import { angle, clamp, createCourse } from './course.js';
 import { albertCoordinates } from './albert-data.js';
