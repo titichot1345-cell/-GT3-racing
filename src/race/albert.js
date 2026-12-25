@@ -210,10 +210,7 @@ export function createAlbertTrack(course=albertCourse(), id='albert') {
     if (['leaf','stand-roof','garage-roof','grid'].includes(name))
       plan.objects.push({name,x,z,w:sx,h:sz,heading});
     if(name==='leaf')cards.push({kind:'tree',x,y:-1.3,z,w:sx*2,h:sy/.46});
-    if(name==='garage-roof')cards.push({kind:'garage',x,y:y-5.59,z,w:sz,h:5.7});
-    if(name==='stand-roof')cards.push({kind:'stand',x,y:y-7.6,z,w:sz,h:7.8});
-    if(name==='skyline')cards.push({kind:'skyline',x,y:y-sy/2,z,w:sx,h:sy});
-    if(/^(leaf|trunk|garage|stand|seating|skyline|shutter-rib|window-frame)/.test(name))return;
+    if(/^(leaf|trunk|skyline)/.test(name))return;
     const key=name+color;
     if(!batches.has(key))batches.set(key,{name,color,geometry,transforms:[]});
     const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),-heading);

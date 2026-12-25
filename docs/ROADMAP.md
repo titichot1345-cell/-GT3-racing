@@ -51,3 +51,5 @@ GT3/Formula four-car field completed all entries at 344.93 simulated seconds
 warnings. This is a numerical endurance run, not a physical device FPS test.
 Six strict assisted flying laps (GT3/Formula on three mapped circuits) all
 completed with zero invalid laps or collision events.
+
+- R4 asset integration: selectable imported 3D cars, Spa 1992 preview, and native-rate F1 onboard audio. Spa 2022 source ZIP failed CRC; awaiting intact file. Additional vehicle calibration, verified historical route scale, endurance and physical phone checks remain open.

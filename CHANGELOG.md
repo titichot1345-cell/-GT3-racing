@@ -1,5 +1,7 @@
 # Unreleased • V2 core
 
+- R4: keep road/car/barrier 3D; restore selected garages and grandstands as 3D and remove the distant skyline. Add owner-authorized optional imported 3D vehicle assets and Spa 1992 preview, preserving all 12 built-in vehicles and original tracks. F1 onboard uses original recorded slices with native-rate playback. See docs/ASSET-PACK-R4.md for limitations.
+
 - Add selectable steering response, standard-mapped analog gamepad input, 10-lap option, actual event label, live sector split and qualifying track limits/invalid lap retry. Improve Pro wet braking and rear clearance, merge wheel surface/height lookup and cap HUD updates to 30 Hz while preserving physics/render rates. No vehicle-model or audio changes.
 
 - Add car-specific light signatures, exhaust/diffuser details and Formula body details; merge rigid untextured meshes without merging wheel pivots. Add bounded aero and brake balance settings, Pro traffic anticipation and passing commitment, AI pedal-state audio and 2D scenery colour variation. Default car setup and Normal/Rookie pace remain unchanged.

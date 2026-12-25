@@ -1,7 +1,7 @@
 import { addClubScenery } from './scenery.js?v=hybrid-r2';
 import { cartoonTrack } from './cartoon.js';
 import { splitTrack } from './detail.js';
-import { createAlbertTrack, createMappedTrack } from './albert.js?v=hybrid-r3';
+import { createAlbertTrack, createMappedTrack } from './albert.js?v=hybrid-r4';
 import { buildBarriers } from './barriers.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -160,7 +160,7 @@ export function prepareTrack(track) {
 }
 
 export async function localPack(files, circuit = 'imported') {
-  if (files.length < 2 || files.length > 5) throw new Error('เลือกไฟล์สนาม 1 ไฟล์และรถ 1–4 ไฟล์');
+  if (!files.length || files.length > 8) throw new Error('เลือกไฟล์ GLB ที่เตรียมไว้ 1–8 ไฟล์');
   const manager = new THREE.LoadingManager();
   manager.setURLModifier(url => {
     if (!url.startsWith('blob:')) throw new Error('Only embedded textures are supported');
@@ -173,33 +173,21 @@ export async function localPack(files, circuit = 'imported') {
     const { scene } = await loader.parseAsync(await file.arrayBuffer(), '');
     if (scene.userData.kind === 'track' && !track) track = scene;
     else if (scene.userData.kind === 'vehicle') fleet.push(importedVehicle(scene));
-    else throw new Error('รูปแบบไฟล์ไม่ตรงกับชุดสนามและรถ GT3');
+    else throw new Error('เลือกสนามจากไฟล์ได้ครั้งละหนึ่งสนาม');
   }
-  if (!track || !fleet.length) throw new Error('เลือกทั้งสนามและรถ');
-  if(circuit==='albert'||circuit==='club'||Object.hasOwn(mappedCircuits,circuit)){
-    track.traverse(o=>{
-      o.geometry?.dispose();
-      o.material?.map?.dispose();
-      o.material?.dispose();
-    });
-    if(circuit==='albert')return {...createAlbertTrack(),fleet};
-    if(Object.hasOwn(mappedCircuits,circuit))return {...createMappedTrack(circuit),fleet};
-    const course=practiceCourse(), club=practiceTrack(course);
-    for(let i=1;i<=3;i++)club.children[i].userData.surface=i===1?'road':'kerb';
-    const sample=buildSurface(club);
-    course.ground=(x,z,y)=>y??sample(x,z)??'grass';
-    course.ground.contact=(x,z,y)=>({kind:sample.contact(x,z,y).kind??'grass',height:y});
-    const plan=projectTrack(club,course);
-    addClubScenery(club,course);
-    return {title:'Club Circuit',course,track:club,fleet,plan,surface:(x,z)=>sample(x,z)??'grass'};
+  if (circuit !== 'imported' || !track) {
+    if (track) track.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();});
+    const base=practicePack(circuit==='imported'?'albert':circuit);
+    return {...base,fleet:[...base.fleet,...fleet],importedAvailable:Boolean(track)};
   }
   const surface = buildSurface(track);
   const course = createCourse(racingLine(track.userData.name, track.userData.route, surface));
   course.resolveWall = buildBarriers(track);
   course.ground = surface;
   const plan=projectTrack(track,course);
-  cartoonTrack(track);
+  // Imported assets retain their own road, barriers and selective 3D scenery.
+  if (!track.userData.preserveScenery) cartoonTrack(track);
   prepareTrack(track);
   splitTrack(track);
-  return { course, track, fleet, plan, surface, title: track.userData.name };
+  return { course, track, fleet:[...raceCarDesigns.map(createRaceCar),...fleet], plan, surface, title: track.userData.name, importedAvailable:true };
 }

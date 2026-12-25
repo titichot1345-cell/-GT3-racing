@@ -17,6 +17,7 @@ await mkdir(path.join(dist, 'vendor'), { recursive: true });
 for (const file of ['index.html', 'lab.html', 'style.css', 'race.html', 'race.css', 'main.js', 'src']) {
   await cp(path.join(root, file), path.join(dist, file), { recursive: true });
 }
+try { await cp(path.join(root,'assets'),path.join(dist,'assets'),{recursive:true}); } catch (error) { if(error.code!=='ENOENT')throw error; }
 for (const file of vendorFiles) {
   const dest = file.startsWith('examples/jsm/') ? file.slice('examples/jsm/'.length) : path.basename(file);
   await cp(path.join(threeRoot, file), path.join(dist, 'vendor', dest));
