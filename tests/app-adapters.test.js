@@ -30,6 +30,30 @@ test('telemetry store rejects circular snapshots', () => {
   assert.throws(() => publishSnapshot(circular), /circular references/);
 });
 
+test('telemetry store rejects accessors without invoking them', () => {
+  let invoked = false;
+  const snapshot = {};
+  Object.defineProperty(snapshot, 'speedKmh', {
+    enumerable: true,
+    get() {
+      invoked = true;
+      return 123;
+    },
+  });
+
+  assert.throws(() => publishSnapshot(snapshot), /accessors are not supported/);
+  assert.equal(invoked, false);
+});
+
+test('telemetry store rejects symbol and hidden properties', () => {
+  const symbolSnapshot = { speedKmh: 123, [Symbol('internal')]: 'hidden' };
+  const hiddenSnapshot = { speedKmh: 123 };
+  Object.defineProperty(hiddenSnapshot, 'internal', { value: 'hidden' });
+
+  assert.throws(() => publishSnapshot(symbolSnapshot), /symbol properties/);
+  assert.throws(() => publishSnapshot(hiddenSnapshot), /must be enumerable/);
+});
+
 test('game commands require explicit registration and dispatch', () => {
   assert.throws(() => dispatchGameCommand('race.start'), /Unknown game command/);
   let received;
