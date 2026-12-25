@@ -25,6 +25,22 @@ Imported GLB tracks retain their original geometry and recognized tree cards;
 arbitrary imported scenery has not been validated as all 2D.
 The powertrain lab remains separate at `lab.html`.
 
+## V2 — Handling, race rules and mobile responsiveness
+
+The original steering response remains the default. In Setup choose Smooth
+to soften high-speed manual input (up to 17% less full-lock input) or Direct
+for a quicker response. Standard-mapped gamepads use left-stick steering,
+RT/R2 throttle and LT/L2 brake with a deadzone and digital controls remain.
+Qualifying invalidates a flying lap if all four wheels leave the road/kerbs
+for at least 0.30 seconds, or recovery is used after crossing the start line.
+Invalid laps cannot set a best time or advance to a race; retry is available.
+Quick Race track limits only warn (no penalty). Ten-lap races are selectable.
+These are simcade rules, not FIA enforcement or a surveyed track-limit model.
+Pro AI anticipates wet braking and faster approaching cars behind.
+The road sampler obtains height and surface kind in one spatial-cell pass;
+the HUD/minimap updates at up to 30 Hz independent of 120 Hz physics.
+No new car models or audio assets were added.
+
 ## V2 — Garage engineering and racecraft
 
 Before a race, open Setup. Select balanced (original setup), low drag

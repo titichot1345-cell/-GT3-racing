@@ -374,3 +374,6 @@ progress { position: absolute; bottom: 0; width: 100%; height: 6px; accent-color
 /* Track diagram is display-only; it must never block race controls. */
 .routeCard { pointer-events:none }
 #garage #dock { position:relative; z-index:1 }
+
+#sectorSplit {font-size:11px;color:#a6bcce}
+#lapValidity {font-size:11px;color:#ffc66f;font-weight:700}
