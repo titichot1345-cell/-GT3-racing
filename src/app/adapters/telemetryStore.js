@@ -20,12 +20,28 @@ function assertSnapshotValue(value, seen = new WeakSet()) {
   if (seen.has(value)) throw new TypeError('snapshot must not contain circular references');
   seen.add(value);
 
+  const isArray = Array.isArray(value);
   const prototype = Object.getPrototypeOf(value);
-  if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) {
+  if (!isArray && prototype !== Object.prototype && prototype !== null) {
     throw new TypeError('snapshot values must be plain objects or arrays');
   }
 
-  for (const child of Object.values(value)) assertSnapshotValue(child, seen);
+  for (const key of Reflect.ownKeys(value)) {
+    if (typeof key === 'symbol') {
+      throw new TypeError('snapshot symbol properties are not supported');
+    }
+
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor || !Object.hasOwn(descriptor, 'value')) {
+      throw new TypeError('snapshot accessors are not supported');
+    }
+    if (isArray && key === 'length') continue;
+    if (!descriptor.enumerable) {
+      throw new TypeError('snapshot properties must be enumerable');
+    }
+    assertSnapshotValue(descriptor.value, seen);
+  }
+
   seen.delete(value);
 }
 
