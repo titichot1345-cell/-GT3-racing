@@ -304,6 +304,13 @@ try {
   await race.locator('#weather').selectOption('wet');
   await race.locator('#compound').selectOption('auto');
   await race.locator('#fuelLoad').selectOption('full');
+  await race.locator('#aeroSetup').selectOption('lowDrag');
+  await race.locator('#brakeBias').selectOption('-3');
+  await race.locator('#resetCarSetup').tap();
+  assert.equal(await race.locator('#aeroSetup').inputValue(),'balanced');
+  assert.equal(await race.locator('#brakeBias').inputValue(),'0');
+  await race.locator('#aeroSetup').selectOption('highDownforce');
+  await race.locator('#brakeBias').selectOption('3');
   await race.locator('#raceABS').uncheck();
   await race.locator('#raceTC').uncheck();
   await race.locator('#raceABS').check();
@@ -321,6 +328,8 @@ try {
   assert.match(await race.locator('#compoundLabel').innerText(),/ยางฝน/);
   assert.equal(await race.locator('#tyreGrid>div').count(),4);
   assert.ok(await race.locator('#weather').isDisabled());
+  assert.ok(await race.locator('#aeroSetup').isDisabled());
+  assert.ok(await race.locator('#brakeBias').isDisabled());
   assert.match(await race.locator('#fuel').innerText(),/L/);
   console.log('PASS wet race setup, four-wheel tyre telemetry, fuel HUD and setup lock');
   console.log('PASS engine preview, mixer, performance settings, telemetry and preview shutdown');
@@ -370,6 +379,8 @@ try {
   assert.equal(await race.locator('#light').inputValue(), 'sunset');
   assert.equal(await race.locator('#weather').inputValue(),'wet');
   assert.equal(await race.locator('#fuelLoad').inputValue(),'full');
+  assert.equal(await race.locator('#aeroSetup').inputValue(),'highDownforce');
+  assert.equal(await race.locator('#brakeBias').inputValue(),'3');
   await race.locator('#light').selectOption('overcast');
   await race.locator('#quality').selectOption('medium');
   await race.locator('#done').tap();
@@ -395,6 +406,9 @@ try {
   const [download] = await Promise.all([race.waitForEvent('download'),race.locator('#exportStats').click()]);
   const log=JSON.parse(await (await import('node:fs/promises')).readFile(await download.path(),'utf8'));
   assert.ok(log.length<=120 && log.some(row=>row.hz>0 && row.wheels.length===4 && row.rivals.length===3));
+  assert.ok(log.every(row=>Math.abs(row.brakeBias-.635)<1e-8&&Math.abs(row.liftArea-2.48*1.12)<1e-8));
+  await race.locator('#resetCarSetup').tap();
+  assert.equal(await race.locator('#aeroSetup').inputValue(),'balanced');
   await race.locator('#done').tap();
   // Render the route in overlapping 48 m windows with no cars over the probes.
   const green = await race.evaluate(async()=>{

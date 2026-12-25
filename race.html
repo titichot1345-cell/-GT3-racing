@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>GT3 Racing • Race Setup</title>
-  <link rel="stylesheet" href="race.css?v=hybrid-r1">
+  <link rel="stylesheet" href="race.css?v=hybrid-r2">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
 </head>
 <body>
@@ -159,6 +159,9 @@
         <div class="bar"><label for="weather">พื้นสนาม</label><select id="weather"><option value="dry">แห้ง</option><option value="wet">เปียก</option></select></div>
         <div class="bar"><label for="compound">ชนิดยาง</label><select id="compound"><option value="auto">ตามสภาพสนาม</option><option value="slick">สลิค</option><option value="wet">ยางฝน</option></select></div>
         <div class="bar"><label for="fuelLoad">น้ำมันเริ่มต้น</label><select id="fuelLoad"><option value="auto">ตามระยะการแข่งขัน</option><option value="light">เบา • 12 ลิตร</option><option value="full">เต็มถัง</option></select></div>
+        <div class="bar"><label for="aeroSetup">แรงกดอากาศ</label><select id="aeroSetup"><option value="balanced">สมดุล</option><option value="lowDrag">ทางตรง • แรงต้านต่ำ</option><option value="highDownforce">ทางโค้ง • แรงกดสูง</option></select></div>
+        <div class="bar"><label for="brakeBias">สมดุลเบรกหน้า</label><select id="brakeBias"><option value="-3">ลด 3 จุดเปอร์เซ็นต์</option><option value="0">ตามค่าประจำรุ่น</option><option value="3">เพิ่ม 3 จุดเปอร์เซ็นต์</option></select></div>
+        <button type="button" id="resetCarSetup">คืนค่าแรงกดและเบรกเดิม</button>
         <p id="stintHelp">เลือกก่อนเริ่มแข่ง • ไม่บังคับเข้าพิต</p>
       </fieldset>
       <div class="channels">
@@ -194,7 +197,7 @@
       <footer id="audioStatus">เสียงเริ่มเมื่อกดลองเสียงหรือเริ่มแข่ง</footer>
     </form>
   </dialog>
-  <script type="module" src="src/race/main.js?v=hybrid-r1"></script>
+  <script type="module" src="src/race/main.js?v=hybrid-r2"></script>
 </body>
 </html>
 
