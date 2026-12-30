@@ -510,8 +510,35 @@ try {
   await race.locator('#start').tap();
   await race.waitForFunction(()=>document.querySelector('#rank').textContent==='QUALI');
   assert.match(await race.locator('#sessionType').innerText(),/QUALIFYING/);
+  const shortcuts = await race.evaluate(() => {
+    const clicks = [];
+    const record = event => clicks.push(event.currentTarget.id);
+    const targets = ['view', 'recover', 'assist'].map(id => document.getElementById(id));
+    for (const target of targets) target.addEventListener('click', record);
+    for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+      for (const code of ['KeyC', 'KeyR', 'KeyH']) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { code, [modifier]: true }));
+      }
+    }
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' }));
+    for (const target of targets) target.removeEventListener('click', record);
+    return clicks;
+  });
+  assert.deepEqual(shortcuts, ['view'], 'only an unmodified C should trigger a command');
+  const qualifyingGas = race.locator('[data-drive="gas"]');
+  await race.keyboard.down('w');
+  assert.equal(await qualifyingGas.evaluate(b => b.classList.contains('pressed')), true);
+  await race.locator('#pause').tap();
+  await race.locator('#retry').tap();
+  await race.keyboard.down('w'); // browser repeat from the old qualifying run
+  assert.equal(await qualifyingGas.evaluate(b => b.classList.contains('pressed')), false);
+  await race.keyboard.up('w');
+  await race.keyboard.down('w');
+  assert.equal(await qualifyingGas.evaluate(b => b.classList.contains('pressed')), true);
+  await race.keyboard.up('w');
   await race.locator('#pause').tap();
   await race.locator('#exit').tap();
+  console.log('PASS qualifying retry resets held gas and preserves browser shortcuts');
   await race.locator('#trackChoice').selectOption('monza');
   await race.locator('#garage').waitFor({state:'visible',timeout:60000});
   assert.match(await race.locator('#details').innerText(),/5.793/);

@@ -518,7 +518,8 @@ el('assist').onclick = () => {
   el('assist').setAttribute('aria-pressed', String(assist));
 };
 addEventListener('keydown', e => {
-  if (e.repeat || el('panel').open || el('specSheet').open) return;
+  if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+  if (el('panel').open || el('specSheet').open) return;
   if (e.code === 'Escape') return mode === 'paused' ? resume() : pause();
   if (mode !== 'driving') return;
   const button = { KeyC: 'view', KeyR: 'recover', KeyH: 'assist' }[e.code];
