@@ -23,6 +23,7 @@ export function createControls(root, onReset) {
   });
   window.addEventListener('keyup', event => keys.delete(event.code));
   window.addEventListener('blur', clear);
+  window.addEventListener('pagehide', clear);
   document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
   for (const button of root.querySelectorAll('[data-control]')) {
     const action = button.dataset.control;

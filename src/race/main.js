@@ -525,8 +525,14 @@ addEventListener('keydown', e => {
   const button = { KeyC: 'view', KeyR: 'recover', KeyH: 'assist' }[e.code];
   if (button) el(button).click();
 });
-addEventListener('blur', () => { stopPreview(); input.reset(); pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { stopPreview(); pause(); } });
+function suspend() {
+  stopPreview();
+  // pause() releases race controls and is a no-op outside a live race.
+  pause();
+}
+addEventListener('blur', suspend);
+addEventListener('pagehide', suspend);
+document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); });
 addEventListener('resize', () => { dirty = true; });
 if (embedded) {
   el('import').hidden = true;

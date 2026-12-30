@@ -148,3 +148,18 @@ test('hiding the lab clears steering and braking and ignores hidden key events',
   f.key('KeyS');
   assert.equal(f.controls.read().brake, 1);
 });
+
+test('a cached page cannot restore held pedals or steering without a new press', () => {
+  const f = fixture();
+  f.key('KeyW');
+  f.emit(f.buttons.left, 'pointerdown', { pointerId: 17 });
+  assert.deepEqual(f.controls.read(), { ...neutral, throttle: 1, steer: -1 });
+  f.emit(f.window, 'pagehide', { persisted: true });
+  f.emit(f.window, 'pageshow', { persisted: true });
+  f.key('KeyW', true);
+  assert.deepEqual(f.controls.read(), neutral);
+  assert.equal(f.resets(), 0);
+  f.keyup('KeyW');
+  f.key('KeyW');
+  assert.deepEqual(f.controls.read(), { ...neutral, throttle: 1 });
+});
