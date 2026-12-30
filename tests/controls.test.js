@@ -111,3 +111,55 @@ test('clutch follows keyboard and simultaneous touch, clearing on reset and focu
   f.emit(f.window, 'blur');
   assert.deepEqual(f.controls.read(), neutral);
 });
+
+test('lab shortcuts respect browser modifiers and already handled keys', () => {
+  const f = fixture();
+  const view = createViewSelector(new Element(), ['Rear', 'Left']);
+  for (const modifier of ['ctrlKey', 'altKey', 'metaKey']) {
+    for (const code of ['KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyX', 'KeyC']) {
+      const event = f.emit(f.window, 'keydown', { code, [modifier]: true });
+      assert.equal(event.defaultPrevented, false, modifier + ' ' + code);
+    }
+  }
+  for (const code of ['KeyR', 'KeyC', 'ArrowLeft']) {
+    const event = Object.assign(new Event('keydown', { cancelable: true }), { code });
+    event.preventDefault();
+    f.window.dispatchEvent(event);
+  }
+  assert.equal(view(), 'Rear');
+  assert.equal(f.resets(), 0);
+  assert.deepEqual(f.controls.read(), neutral);
+});
+
+test('hiding the lab clears steering and braking and ignores hidden key events', () => {
+  const f = fixture();
+  f.emit(f.buttons.left, 'pointerdown', { pointerId: 1 });
+  f.key('KeyS');
+  assert.deepEqual(f.controls.read(), { ...neutral, brake: 1, steer: -1 });
+  f.document.hidden = true;
+  f.emit(f.document, 'visibilitychange');
+  f.key('KeyS');
+  f.key('ArrowLeft');
+  f.document.hidden = false;
+  f.emit(f.document, 'visibilitychange');
+  f.key('KeyS', true);
+  assert.deepEqual(f.controls.read(), neutral);
+  f.keyup('KeyS');
+  f.key('KeyS');
+  assert.equal(f.controls.read().brake, 1);
+});
+
+test('a cached page cannot restore held pedals or steering without a new press', () => {
+  const f = fixture();
+  f.key('KeyW');
+  f.emit(f.buttons.left, 'pointerdown', { pointerId: 17 });
+  assert.deepEqual(f.controls.read(), { ...neutral, throttle: 1, steer: -1 });
+  f.emit(f.window, 'pagehide', { persisted: true });
+  f.emit(f.window, 'pageshow', { persisted: true });
+  f.key('KeyW', true);
+  assert.deepEqual(f.controls.read(), neutral);
+  assert.equal(f.resets(), 0);
+  f.keyup('KeyW');
+  f.key('KeyW');
+  assert.deepEqual(f.controls.read(), { ...neutral, throttle: 1 });
+});

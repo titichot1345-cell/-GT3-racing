@@ -1,3 +1,7 @@
+function skipShortcut(event) {
+  return document.hidden || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey;
+}
+
 export function createControls(root, onReset) {
   const keys = new Set();
   const pointers = new Map();
@@ -6,6 +10,7 @@ export function createControls(root, onReset) {
   const clear = () => { keys.clear(); pointers.clear(); };
   const reset = () => { clear(); onReset(); };
   window.addEventListener('keydown', event => {
+    if (skipShortcut(event)) return;
     if (keyMap[event.code]) {
       event.preventDefault();
       // Ignore auto-repeat: after reset or focus loss a fresh press is required.
@@ -18,6 +23,7 @@ export function createControls(root, onReset) {
   });
   window.addEventListener('keyup', event => keys.delete(event.code));
   window.addEventListener('blur', clear);
+  window.addEventListener('pagehide', clear);
   document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
   for (const button of root.querySelectorAll('[data-control]')) {
     const action = button.dataset.control;
@@ -50,7 +56,7 @@ export function createViewSelector(button, views) {
   button.disabled = false;
   button.addEventListener('click', cycle);
   window.addEventListener('keydown', event => {
-    if (event.code === 'KeyC' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) cycle();
+    if (event.code === 'KeyC' && !event.repeat && !skipShortcut(event)) cycle();
   });
   return () => views[index];
 }
@@ -77,7 +83,7 @@ export function bindSetup(root, physics, surfaces) {
     button.disabled = false;
   }
   window.addEventListener('keydown', event => {
-    if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.repeat || skipShortcut(event)) return;
     if (keys.has(event.code)) change(keys.get(event.code));
   });
 }

@@ -331,8 +331,63 @@ try {
   await race.locator('#recover').tap();
   await race.waitForFunction(() => document.querySelector('#speed').textContent === '0');
   assert.equal(await race.locator('#rpm').innerText(), '1600 RPM');
-  await race.locator('#pause').tap();
+  const raceTouches = await sprint.context.newCDPSession(race);
+  const brakeAndLeft = await Promise.all(['brake', 'left'].map(async (action, i) => ({
+    ...await center(race.locator('[data-drive="' + action + '"]')), id: i + 1
+  })));
+  await raceTouches.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: brakeAndLeft });
+  const pressedControls = race.locator('[data-drive].pressed');
+  assert.equal(await pressedControls.count(), 2);
+  // Simulate a hidden tab independently of blur. Both fingers are still down.
+  await race.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+    } finally {
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+  });
+  await race.locator('#resume').waitFor({ state: 'visible' });
+  assert.equal(await pressedControls.count(), 0);
+  await raceTouches.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
   await race.locator('#resume').tap();
+  assert.equal(await pressedControls.count(), 0);
+  await raceTouches.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: brakeAndLeft });
+  assert.equal(await pressedControls.count(), 2);
+  await raceTouches.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.equal(await pressedControls.count(), 0);
+  console.log('PASS simulated tab hide releases simultaneous race brake and steering until fresh touch');
+  await race.keyboard.down('w');
+  await race.keyboard.down('a');
+  assert.equal(await pressedControls.count(), 2);
+  await race.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  });
+  assert.ok(await race.locator('#resume').isVisible());
+  assert.equal(await pressedControls.count(), 0);
+  await race.locator('#tune').tap();
+  const volume = race.locator('#volume');
+  const beforeVolume = Number(await volume.inputValue());
+  await volume.press('ArrowRight');
+  assert.equal(Number(await volume.inputValue()), beforeVolume + 1);
+  await volume.press('ArrowLeft');
+  assert.equal(await pressedControls.count(), 0);
+  await race.keyboard.press('Escape');
+  await race.locator('#panel').waitFor({ state: 'hidden' });
+  assert.ok(await race.locator('#resume').isVisible());
+  await race.locator('#resume').tap();
+  await race.keyboard.down('w');
+  await race.keyboard.down('a');
+  assert.equal(await pressedControls.count(), 0);
+  await race.keyboard.up('w');
+  await race.keyboard.up('a');
+  await race.keyboard.down('w');
+  assert.equal(await pressedControls.count(), 1);
+  await race.keyboard.up('w');
+  assert.equal(await pressedControls.count(), 0);
+  console.log('PASS pagehide pauses driving and settings consume arrows and Escape without restoring held keys');
   await race.setViewportSize({ width: 390, height: 844 });
   await race.locator('#pause').tap();
   await race.locator('#exit').tap();
@@ -510,8 +565,35 @@ try {
   await race.locator('#start').tap();
   await race.waitForFunction(()=>document.querySelector('#rank').textContent==='QUALI');
   assert.match(await race.locator('#sessionType').innerText(),/QUALIFYING/);
+  const shortcuts = await race.evaluate(() => {
+    const clicks = [];
+    const record = event => clicks.push(event.currentTarget.id);
+    const targets = ['view', 'recover', 'assist'].map(id => document.getElementById(id));
+    for (const target of targets) target.addEventListener('click', record);
+    for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+      for (const code of ['KeyC', 'KeyR', 'KeyH']) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { code, [modifier]: true }));
+      }
+    }
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' }));
+    for (const target of targets) target.removeEventListener('click', record);
+    return clicks;
+  });
+  assert.deepEqual(shortcuts, ['view'], 'only an unmodified C should trigger a command');
+  const qualifyingGas = race.locator('[data-drive="gas"]');
+  await race.keyboard.down('w');
+  assert.equal(await qualifyingGas.evaluate(b => b.classList.contains('pressed')), true);
+  await race.locator('#pause').tap();
+  await race.locator('#retry').tap();
+  await race.keyboard.down('w'); // browser repeat from the old qualifying run
+  assert.equal(await qualifyingGas.evaluate(b => b.classList.contains('pressed')), false);
+  await race.keyboard.up('w');
+  await race.keyboard.down('w');
+  assert.equal(await qualifyingGas.evaluate(b => b.classList.contains('pressed')), true);
+  await race.keyboard.up('w');
   await race.locator('#pause').tap();
   await race.locator('#exit').tap();
+  console.log('PASS qualifying retry resets held gas and preserves browser shortcuts');
   await race.locator('#trackChoice').selectOption('monza');
   await race.locator('#garage').waitFor({state:'visible',timeout:60000});
   assert.match(await race.locator('#details').innerText(),/5.793/);
