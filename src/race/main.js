@@ -20,7 +20,6 @@ import { eventMode, qualifyGrid, createChampionship, scoreRound, championshipSta
 import { mappedCircuits } from './mapped-data.js';
 
 const el = id => document.getElementById(id);
-const input = controls();
 let embedded = window.GT3_MODELS, dirty = true;
 function fmt(seconds) {
   const ticks = Math.round(seconds * 100);
@@ -31,6 +30,7 @@ const titles = { 'Porsche-2024': 'Porsche 992 GT3 R • 2024', 'AMG-GT3': 'Merce
 let pack, models, race, view, paintMap, selected = 0, assist = true, cameraMode = 0, sourceFiles, currentCircuit = 'club';
 let cameraNoticeUntil=0;
 let mode = 'loading', countdown = 0, last = 0, accumulator = 0;
+const input = controls(() => mode === 'driving');
 
 const sound = createSound(text => { el('audioStatus').textContent = text; });
 const hasRecording = () => sound.hasBank(profile(models[0].title));

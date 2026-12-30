@@ -1,4 +1,5 @@
-export function controls() {
+export function controls(isDriving) {
+  const enabled = () => isDriving() && !document.querySelector('dialog[open]');
   const held = new Map();
   const bindings = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake',
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
@@ -17,6 +18,7 @@ export function controls() {
   }
   for (const b of buttons) {
     b.onpointerdown = e => {
+      if (!enabled()) return;
       e.preventDefault();
       b.setPointerCapture(e.pointerId);
       held.set(e.pointerId, b.dataset.drive);
@@ -27,8 +29,10 @@ export function controls() {
   }
   addEventListener('keydown', e => {
     const action = bindings[e.code];
-    if (document.querySelector('dialog[open]') || !action || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!action || !enabled() || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
+    // A key held through a pause must be pressed again after resume.
+    if (e.repeat) return;
     held.set(e.code, action);
     update();
   });
