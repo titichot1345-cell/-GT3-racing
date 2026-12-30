@@ -331,8 +331,33 @@ try {
   await race.locator('#recover').tap();
   await race.waitForFunction(() => document.querySelector('#speed').textContent === '0');
   assert.equal(await race.locator('#rpm').innerText(), '1600 RPM');
-  await race.locator('#pause').tap();
+  const raceTouches = await sprint.context.newCDPSession(race);
+  const brakeAndLeft = await Promise.all(['brake', 'left'].map(async (action, i) => ({
+    ...await center(race.locator('[data-drive="' + action + '"]')), id: i + 1
+  })));
+  await raceTouches.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: brakeAndLeft });
+  const pressedControls = race.locator('[data-drive].pressed');
+  assert.equal(await pressedControls.count(), 2);
+  // Simulate a hidden tab independently of blur. Both fingers are still down.
+  await race.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+    } finally {
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+  });
+  await race.locator('#resume').waitFor({ state: 'visible' });
+  assert.equal(await pressedControls.count(), 0);
+  await raceTouches.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
   await race.locator('#resume').tap();
+  assert.equal(await pressedControls.count(), 0);
+  await raceTouches.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: brakeAndLeft });
+  assert.equal(await pressedControls.count(), 2);
+  await raceTouches.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.equal(await pressedControls.count(), 0);
+  console.log('PASS simulated tab hide releases simultaneous race brake and steering until fresh touch');
   await race.setViewportSize({ width: 390, height: 844 });
   await race.locator('#pause').tap();
   await race.locator('#exit').tap();

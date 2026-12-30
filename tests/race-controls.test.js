@@ -20,8 +20,9 @@ function fixture(t) {
     input, pressed, buttons,
     drive(value) { driving = value; },
     dialog(value) { dialog = value; },
-    key(code, repeat = false) {
+    key(code, repeat = false, handled = false) {
       const event = Object.assign(new Event('keydown', { cancelable: true }), { code, repeat });
+      if (handled) event.preventDefault();
       events.dispatchEvent(event);
       return event.defaultPrevented;
     }
@@ -65,5 +66,14 @@ test('dialog and paused touches stay inert, independent race touches still work'
   brake.onpointercancel(touch(2));
   assert.deepEqual(f.input.read(), { throttle: 1, brake: 0, steer: -1 });
   f.input.reset();
+  assert.equal(f.pressed.size, 0);
+});
+
+test('keys consumed by another listener cannot re-arm race steering or brakes', t => {
+  const f = fixture(t);
+  f.drive(true);
+  f.key('ArrowRight', false, true);
+  f.key('KeyS', false, true);
+  assert.deepEqual(f.input.read(), neutral);
   assert.equal(f.pressed.size, 0);
 });

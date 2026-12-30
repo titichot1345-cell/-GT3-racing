@@ -29,7 +29,7 @@ export function controls(isDriving) {
   }
   addEventListener('keydown', e => {
     const action = bindings[e.code];
-    if (!action || !enabled() || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!action || e.defaultPrevented || !enabled() || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     // A key held through a pause must be pressed again after resume.
     if (e.repeat) return;
